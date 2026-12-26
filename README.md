@@ -137,18 +137,6 @@ python test_prep.py
 ```
 No API calls are made. Without Chromium, browser checks are reported as skipped.
 
-## Limitations
-- **A name is not a login. Run it locally only.**
-- No OCR for scanned PDFs, and no voice input.
-- Parsing and matching are rule-based; check the results. Editing a question's text removes its matches.
-- Preferred language and goals are stored but do not yet affect plans. Subtopics and weightage are not extracted.
-- A single very complex PDF page can exceed the extraction time limit.
-- Uploaded PDF files are not kept, only their extracted text.
-- The page loads fonts from Google Fonts.
-
-## Roadmap
-Not built yet: Blind-Spot Radar and revision planner, Viva Arena, voice learning, diagram practice, real-world application mode. Also: verify Sarvam live, add real login.
-
 ## Team and links
 **Pixel** (solo) · Track: **Read More Books** · [Repository](https://github.com/Soham-2305/studylens) · Contact: [@Soham-2305](https://github.com/Soham-2305) or [open an issue](https://github.com/Soham-2305/studylens/issues)
 
