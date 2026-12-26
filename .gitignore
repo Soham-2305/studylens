@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets*
+# local data
+*.db
+*.db-*
+*.sqlite*
+data/
+uploads/
+*.pdf
+# caches, temp, system
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+*.tmp
+*.zip
+.DS_Store
+Thumbs.db
+*.png
+/docs/*.png

@@ -1,0 +1,96 @@
+# Offline tests with a fake model. No Sarvam calls.
+import os,sys,json,tempfile,datetime,threading
+os.environ["DB"]=tempfile.mktemp();os.environ.pop("SARVAM_API_KEY",None);sys.dont_write_bytecode=True
+import app
+from reportlab.pdfgen import canvas
+def pdf(pages):
+    f=tempfile.mktemp();p=canvas.Canvas(f)
+    for lines in pages:
+        for i,l in enumerate(lines): p.drawString(40,800-18*i,l)
+        p.showPage()
+    p.save();return [x.extract_text() for x in app.PdfReader(f).pages]
+body="Gradient descent is an iterative method that minimises a loss function by repeated small steps."
+rate="Each step moves against the gradient and is scaled by a number called the learning rate."
+t=app.split(pdf([["Unit 1 Optimisation","1.1 Gradient Descent",body,body],[rate,"1.2 Momentum","Momentum adds a fraction of the previous update to the current one, which damps oscillation.","It often speeds convergence in narrow valleys of the loss surface during training."]]))
+assert len(t)==2 and "[page 2]" in t[0][2] and "Unit 1" in t[1][0],t
+P=lambda c,q,i,pg=1:{"concept":c,"text":c,"quote":q,"importance":i,"page":pg}
+card=app.grounded({"points":[P("Iterative","an iterative method that minimises",3),P("Rate","scaled by a number called the learning rate",1,9),P("Fake","text that is not in the file",2),P("Overclaim","by repeated small steps",2)]},t[0][2],1)
+assert [p["page"] for p in card["points"]]==[1,2,1] and len(card["unsupported"])==1
+app.ask=lambda s,u:{"supported":[0,1]}
+pts=app.verify(card)["points"];assert len(pts)==2 and len(card["unsupported"])==2
+ans="It repeats updates to lower the error; step size controls movement."
+def reply(a,b,errors=()):
+    return {"points":[{"id":i,"status":s,"evidence":"" if s=="missing" else "lower the error"} for i,s in enumerate((a,b))],"errors":list(errors),"depth":{"level":"full","note":""}}
+err=lambda sev,kind="concept":{"student_says":"step size","correction":"y","severity":sev,"type":kind}
+score=lambda *a:app.grade(pts,ans,reply(*a),5)["score"]
+assert score("covered","covered")==100   # complete, and equivalent wording with no keyword
+assert score("covered","missing")==75 and score("missing","covered")==25  # weighting
+assert score("partial","covered")==62
+assert score("missing","missing")==0
+assert score("covered","covered",[err("major","contradiction")])==85 and score("covered","covered",[err("minor")])==95
+def rejected(r):
+    try: app.grade(pts,ans,r,5)
+    except ValueError: return True
+good=reply("covered","covered")
+for ids in ([0,0],[0,5],[0],[True,0]):
+    assert rejected({**good,"points":[{"id":i,"status":"covered","evidence":"e"} for i in ids]}),ids
+assert rejected({}) and rejected(reply("great","covered")) and rejected(reply("covered","covered",[{"severity":"huge"}]))
+def ev(text,status="covered"):
+    r=reply("covered","covered");r["points"][0]["evidence"]=text;return r
+for fake_ev in ("the gradient is followed downhill","error lower","low",""): assert rejected(ev(fake_ev)),fake_ev
+assert not rejected(ev("Lower the  error;  step-size"))  # punctuation, case and spacing
+assert not rejected(ev("step size controls movement"))   # paraphrase of the reference, quoted from the student
+assert rejected(reply("covered","covered",[{**err("major"),"student_says":"never said this"}]))
+thin=lambda lv,m,n="explain why":app.grade(pts,ans,{**reply("covered","covered"),"depth":{"level":lv,"note":n}},m)["score"]
+assert [thin("full",10),thin("thin",2),thin("thin",5),thin("very_thin",10)]==[100,100,95,85]
+assert rejected({**reply("covered","covered"),"depth":{"level":"thin","note":""}})
+for ids in ([0,0],[0,9],[True],["0"]):
+    app.ask=lambda s,u:{"supported":ids}
+    try: app.verify({"points":list(pts),"unsupported":[]});raise AssertionError(ids)
+    except ValueError: pass
+app.ask=lambda s,u:{"supported":[0]}
+c2=app.verify({"points":list(pts),"unsupported":[]});assert len(c2["unsupported"])==1
+assert app.grade(c2["points"],ans,{**reply("covered","covered"),"points":[{"id":0,"status":"covered","evidence":"lower the error"}]},5)["score"]==100
+assert rejected(reply("covered","covered",[])) is None
+today=datetime.date.today()
+a=lambda s,days,due:{"score":s,"missed":"Rate","made":str(today-datetime.timedelta(days=days)),"due":str(today+datetime.timedelta(days=due)),"detail":None}
+r=app.revision([a(40,5,-4),a(50,1,0)],today);assert r["status"]=="weak" and r["due"] and "repeatedly missed: Rate" in r["reasons"]
+assert app.revision([a(90,9,-2),a(95,0,14)],today)["status"]=="strong"
+# end to end over HTTP, plus invalid JSON from the API, user separation and repeated attempts
+real_ask=app.ask
+import urllib.request as R,urllib.error
+srv=app.ThreadingHTTPServer(("127.0.0.1",8765),app.H);threading.Thread(target=srv.serve_forever,daemon=True).start()
+c=app.db();c.execute("insert into topics(user,title,page,body) values('a','T',1,?)",(t[0][2],));c.commit()
+def fake(s,u):
+    if s.startswith("For each"): return {"supported":[0]}
+    if s.startswith("Grade"): return {"points":[{"id":0,"status":"partial","evidence":"lower","feedback":"f"}],"errors":[],"depth":{"level":"thin","note":"n"},"next":"rate"}
+    return {"explanation":"e","points":[P("Iterative","an iterative method that minimises",3)]}
+app.ask=fake
+def j(path,user="a",**d):
+    try: return json.load(R.urlopen(R.Request("http://127.0.0.1:8765"+path,json.dumps({"user":user,**d}).encode())))
+    except urllib.error.HTTPError as e: return json.load(e)
+j("/card",id=1,marks=5)
+for i in (1,2): assert j("/check",id=1,marks=5,lang="en-IN",answer="lower")["score"]==50
+x=j("/list")["topics"][0];assert len(x["history"])==2 and x["due"]==str(today+datetime.timedelta(days=1))
+assert not j("/list",user="b")["topics"] and "error" in j("/card",user="b",id=1,marks=5)
+import importlib.util
+spec=importlib.util.spec_from_file_location("fresh","app.py");f=importlib.util.module_from_spec(spec);spec.loader.exec_module(f)
+f.sarvam=lambda p,d:{"choices":[{"message":{"content":"{broken"}}]}
+app.ask=f.ask
+assert "error" in j("/check",id=1,marks=5,lang="en-IN",answer="lower") and len(j("/list")["topics"][0]["history"])==2
+app.ask=lambda s,u:{"points":[{"id":0,"status":"covered","evidence":"words never written"}],"errors":[],"depth":{"level":"full","note":""}}
+assert "error" in j("/check",id=1,marks=5,lang="en-IN",answer="lower") and len(j("/list")["topics"][0]["history"])==2
+app.ask=fake
+print("All offline tests passed")
+try:
+    from playwright.sync_api import sync_playwright
+    w=sync_playwright().start();b=w.chromium.launch()
+except Exception as e: print("Browser test skipped:",type(e).__name__)
+else:
+        for width in (1280,390):
+            g=b.new_page(viewport={"width":width,"height":850});errs=[];g.on("pageerror",lambda e:errs.append(str(e)))
+            g.goto("http://127.0.0.1:8765");g.fill("#user","a");g.press("#user","Tab");g.wait_for_timeout(500)
+            for v in ("revision","progress","library"): g.click(f"[data-v={v}]");g.wait_for_timeout(300)
+            g.click("#main >> text=Study");g.click("text=Hide notes and recall");g.fill("textarea","lower");g.click("text=Check my answer");g.wait_for_selector(".score")
+            print(width,"browser errors:",errs,"sideways scroll:",g.evaluate("document.documentElement.scrollWidth>innerWidth"))
+        b.close();w.stop()
