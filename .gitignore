@@ -1,18 +1,23 @@
-# secrets
+
+# Secrets
 .env
 .env.*
 !.env.example
 *.key
 *.pem
 secrets*
-# local data
+
+# Local data
 *.db
 *.db-*
+*.db.*
 *.sqlite*
+*.backup
 data/
 uploads/
 *.pdf
-# caches, temp, system
+
+# Caches, environments and temporary files
 __pycache__/
 *.py[cod]
 .venv/
@@ -22,5 +27,11 @@ venv/
 *.zip
 .DS_Store
 Thumbs.db
+
+# Ignore PNGs by default
 *.png
-/docs/*.png
+
+# Allow documentation screenshots
+!docs/
+!docs/*.png
+!docs/**/*.png

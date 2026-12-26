@@ -81,6 +81,28 @@ assert "error" in j("/check",id=1,marks=5,lang="en-IN",answer="lower") and len(j
 app.ask=lambda s,u:{"points":[{"id":0,"status":"covered","evidence":"words never written"}],"errors":[],"depth":{"level":"full","note":""}}
 assert "error" in j("/check",id=1,marks=5,lang="en-IN",answer="lower") and len(j("/list")["topics"][0]["history"])==2
 app.ask=fake
+def up(data,user="a"):
+    try: return json.load(R.urlopen(R.Request("http://127.0.0.1:8765/upload",data,{"X-User":user,"X-Name":"n.pdf"})))
+    except urllib.error.HTTPError as e: return json.load(e)
+f1=tempfile.mktemp();p=canvas.Canvas(f1)
+for i in range(1,7):
+    p.drawString(40,800,f"{i}. Topic Number {i}")
+    for k in range(3): p.drawString(40,780-18*k,"The same explanatory sentence repeats on every page of this file.")
+    p.showPage()
+p.save();raw=open(f1,"rb").read()
+assert up(raw,"c")["added"]==6 and up(raw,"c")["duplicate"]=="n.pdf" and len(j("/list",user="c")["topics"])==6
+assert "error" in up(b"not a pdf")
+tiny=app.split(["1. Alpha Idea\n2. Beta Idea\n"+"Body text of the second idea. "*6]);assert "Alpha" in tiny[0][0] and "Beta" in tiny[0][0]
+assert "error" in j("/card",id=1,marks=10,cached=True)
+f2=importlib.util.module_from_spec(spec);spec.loader.exec_module(f2)  # restart
+assert len(f2.api("/list",{"user":"c"})["topics"])==6 and len(f2.api("/list",{"user":"a"})["topics"][0]["history"])==2
+import io
+seen=[]
+class Res(io.BytesIO): status=200
+f2.KEY="dummy";f2.urllib.request.urlopen,real=(lambda r,timeout:seen.append(r) or Res(b"{}")),R.urlopen
+for path in ("/v2/chat/completions","/translate","/text-to-speech"): f2.sarvam(path,{"model":"m"})
+R.urlopen=real
+assert [r.full_url for r in seen]==["https://api.sarvam.ai"+x for x in ("/v2/chat/completions","/translate","/text-to-speech")] and seen[0].get_header("Api-subscription-key")=="dummy"
 print("All offline tests passed")
 try:
     from playwright.sync_api import sync_playwright
@@ -91,6 +113,7 @@ else:
             g=b.new_page(viewport={"width":width,"height":850});errs=[];g.on("pageerror",lambda e:errs.append(str(e)))
             g.goto("http://127.0.0.1:8765");g.fill("#user","a");g.press("#user","Tab");g.wait_for_timeout(500)
             for v in ("revision","progress","library"): g.click(f"[data-v={v}]");g.wait_for_timeout(300)
-            g.click("#main >> text=Study");g.click("text=Hide notes and recall");g.fill("textarea","lower");g.click("text=Check my answer");g.wait_for_selector(".score")
+            g.reload();g.wait_for_timeout(500);assert g.inner_text("#crumb")=="My materials" and g.locator("#main .row").count()
+            g.click("#main >> text=Study");g.click("text=Hide notes and recall");g.wait_for_selector("textarea");g.fill("textarea","lower");g.reload();g.wait_for_selector("textarea");assert g.input_value("textarea")=="lower";g.click("text=Check my answer");g.wait_for_selector(".score")
             print(width,"browser errors:",errs,"sideways scroll:",g.evaluate("document.documentElement.scrollWidth>innerWidth"))
         b.close();w.stop()
