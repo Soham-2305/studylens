@@ -9,7 +9,9 @@ Students can read a chapter and still be unable to write the answer in an exam. 
 
 **StudyLens** keeps them in one local app: organise your material, practise writing answers from memory, see what you missed, and plan what to study next.
 
-> **Verification status:** offline behaviour is covered by automated tests. **No live Sarvam request has been verified in this project's testing.** AI features are implemented in code and tested with fake replies.
+> **Verification status:** Sarvam 105B and text-to-speech have returned HTTP 200 in the maintainer's own runs. Translation is not yet verified live. Automated tests use fake replies.
+
+▶️ [Watch the 15-second demo](docs/recordings/sarvamai2.mp4)
 
 ## Key features
 | Area | What it does | Needs Sarvam key |
@@ -38,6 +40,29 @@ Sample data, not a real student's.
 ![Recall feedback](docs/feedback.png)
 *The feedback shown is simulated, not Sarvam output.*
 </details>
+
+## Listen
+Choose an explanation, the full exam answer, one point or the memory aid, see the text, then play, pause, stop, replay or seek. Generated audio is saved in the local database and reused.
+
+## Radar, revision and viva
+- **Blind-spot radar:** each concept is mastered, understood once, partial, missing, misunderstood, due for revision or untested, from your own recall and viva answers.
+- **Revision queue:** one open task per topic, rebuilt after each answer, with the reason shown.
+- **Viva arena:** typed viva with five modes, one follow-up per concept, hints and a report. Needs a study card and a key; not yet verified live.
+
+## Diagrams, application and question practice
+- Generate a diagram from notes (only connections with a matching quote are kept) or write `A -> B : label` yourself. Redraw it from memory; scoring needs no AI.
+- Real-world application: a generated scenario solved in steps, with progressive hints (in Viva & apply).
+- Practise a single past question from PYQ papers when it matches a notes topic.
+
+## Hosting a demo
+Set `SARVAM_API_KEY` and `ACCESS_CODE` as secrets. `RENDER_EXTERNAL_HOSTNAME` (or `PUBLIC_HOST`) switches on the password
+prompt and a `DAILY_AI_CALLS` limit (default 150). Everyone with the code can open any name, so do not upload private
+material. Free hosting erases the database on restart.
+
+Diagram notation: `(process)`, `[data store]`, `<decision>`, and `Entity . attribute, attribute` for ER. Question grouping can also mark questions with the same meaning (AI). Edited task dates and priorities are kept when evidence changes.
+
+## Voice
+Record recall answers, viva answers or questions in English, Hindi or Marathi (Saaras, 29 seconds per recording; record again to add more). Edit the transcript before submitting. Hear questions, answers, feedback and explanations (Bulbul), translated when needed. Recordings are sent to Sarvam for transcription and are not stored by StudyLens; transcripts and generated audio are cached locally. Voice features are tested offline only, apart from the maintainer's earlier English speech output run.
 
 ## Workflow
 ```mermaid
@@ -79,11 +104,11 @@ Model judgement can be wrong. The score is practice feedback, not an exam predic
 ## Sarvam AI integrations
 | Product (model) | Used for | In code | Live verified |
 |---|---|:---:|:---:|
-| Sarvam 105B (`sarvam-105b`, `/v2/chat/completions`) | Study cards, evidence check, grading, concept grouping, matching, reading instructions | ✅ | ❌ |
+| Sarvam 105B (`sarvam-105b`, `/v2/chat/completions`) | Study cards, evidence check, grading, concept grouping, matching, reading instructions | ✅ | ✅ study answers (maintainer run) |
 | Sarvam Translate (`sarvam-translate:v1`) | Hindi or Marathi recall to English | ✅ | ❌ |
-| Bulbul (`bulbul:v3`) | Read an explanation aloud in English | ✅ | ❌ |
+| Bulbul (`bulbul:v3`) | Listen: explanations and answers in English | ✅ | ✅ before the new player (maintainer run) |
 
-Speech recognition (Saaras), Document AI and the Mayura model are not used.
+Speech recognition uses Saaras (`saaras:v4`, not yet verified live). Document AI and the Mayura model are not used.
 
 ## Architecture
 ```mermaid
@@ -121,10 +146,12 @@ On Mac or Linux, activate with `source .venv/bin/activate`.
 | `MAX_PAGES` | 1000 | Page limit |
 | `MAX_EXTRACT_SECONDS` | 120 | Checked between pages |
 
-The app does not load `.env` files; `.env.example` only lists names. In PowerShell:
+Copy `.env.example` to `.env`, paste your key after `SARVAM_API_KEY=`, save, and restart the app.
 ```powershell
-$env:SARVAM_API_KEY = [Net.NetworkCredential]::new('', (Read-Host 'Key' -AsSecureString)).Password
+Copy-Item .env.example .env
+notepad .env
 ```
+`.env` is ignored by Git. A `SARVAM_API_KEY` already set in the terminal takes priority over the file.
 `python smoke.py` sends one small **paid** request to check the key.
 
 ## Tests
@@ -134,6 +161,12 @@ playwright install chromium
 python test_offline.py
 python test_pyq.py
 python test_prep.py
+python test_listen.py
+python test_learn.py
+python test_voice.py
+python test_diagram.py
+python test_v61.py
+python test_env.py
 ```
 No API calls are made. Without Chromium, browser checks are reported as skipped.
 

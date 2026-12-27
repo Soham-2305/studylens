@@ -1,4 +1,5 @@
 # Offline tests with a fake model. No Sarvam calls.
+import os;os.environ["STUDYLENS_NO_DOTENV"]="1"  # tests must never pick up a real key from .env
 import os,sys,json,tempfile,datetime,threading
 os.environ["DB"]=tempfile.mktemp();os.environ.pop("SARVAM_API_KEY",None);sys.dont_write_bytecode=True
 import app

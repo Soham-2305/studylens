@@ -26,6 +26,9 @@
 @media(max-width:620px){.sidebar{height:auto;flex-wrap:wrap;gap:6px}.nav button:not(.active){display:flex}.nav .ico{display:none}.nav button .nav-text{display:inline;font-size:12px}.select-row{flex-wrap:wrap}}
 #uploads{position:fixed;left:16px;bottom:16px;z-index:9;max-width:min(26rem,90vw);max-height:45vh;overflow:auto}#uploads:empty{display:none}#uploads progress{width:100%}
 @media(max-width:620px){.nav{flex-wrap:wrap}}
+.player{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px;margin:14px 0}.player select,.player input[type=range]{width:100%;margin:6px 0}
+.preview{max-height:7rem;overflow:auto;border-left:3px solid #635bdf;padding:4px 10px;margin:6px 0;font-size:.9rem}.prow{display:flex;flex-wrap:wrap;gap:6px}.player button:disabled{opacity:.45}.player[data-state=playing]{border-color:#635bdf}
+.radarbar{display:flex;height:22px;border-radius:11px;overflow:hidden;margin:8px 0}
 </style>
 </head>
 <body>
@@ -34,7 +37,7 @@
   <div class="brand"><div class="brand-mark">S</div><div><div class="brand-name">StudyLens</div><div class="brand-sub">Your personal study space</div></div></div>
   <div style="width:100%">
     <div class="nav-label">WORKSPACE</div>
-    <nav class="nav"><button data-v="home" onclick="go('home')"><span class="ico">⌂</span><span class="nav-text">Dashboard</span></button><button data-v="library" onclick="go('library')"><span class="ico">▤</span><span class="nav-text">My materials</span></button><button data-v="pyq" onclick="go('pyq')"><span class="ico">?</span><span class="nav-text">PYQ papers</span></button><button data-v="syllabus" onclick="go('syllabus')"><span class="ico">☰</span><span class="nav-text">Syllabus</span></button><button data-v="prep" onclick="go('prep')"><span class="ico">✓</span><span class="nav-text">My preparation</span></button><button data-v="revision" onclick="go('revision')"><span class="ico">↻</span><span class="nav-text">Revision</span></button><button data-v="progress" onclick="go('progress')"><span class="ico">↗</span><span class="nav-text">Progress</span></button></nav>
+    <nav class="nav"><button data-v="home" onclick="go('home')"><span class="ico">⌂</span><span class="nav-text">Dashboard</span></button><button data-v="library" onclick="go('library')"><span class="ico">▤</span><span class="nav-text">My materials</span></button><button data-v="pyq" onclick="go('pyq')"><span class="ico">?</span><span class="nav-text">PYQ papers</span></button><button data-v="syllabus" onclick="go('syllabus')"><span class="ico">☰</span><span class="nav-text">Syllabus</span></button><button data-v="prep" onclick="go('prep')"><span class="ico">✓</span><span class="nav-text">My preparation</span></button><button data-v="radar" onclick="go('radar')"><span class="ico">◎</span><span class="nav-text">Blind-spot radar</span></button><button data-v="viva" onclick="go('viva')"><span class="ico">❝</span><span class="nav-text">Viva &amp; apply</span></button><button data-v="diagrams" onclick="go('diagrams')"><span class="ico">⌗</span><span class="nav-text">Diagrams</span></button><button data-v="revision" onclick="go('revision')"><span class="ico">↻</span><span class="nav-text">Revision</span></button><button data-v="progress" onclick="go('progress')"><span class="ico">↗</span><span class="nav-text">Progress</span></button></nav>
   </div>
   <div class="side-bottom"><strong>Small steps. Strong memory.</strong><p>Learn a little, recall a little, remember a lot.</p><button onclick="focusUpload()">Upload study notes</button></div>
 </aside>
@@ -77,6 +80,10 @@
 </div>
 </div>
 <script src="/prep.js"></script>
+<script src="/voice.js"></script>
+<script src="/diagram.js"></script>
+<script src="/audio.js"></script>
+<script src="/learn.js"></script>
 <script>
 const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t||'';
 let data={docs:[],topics:[]},view='home';
@@ -86,11 +93,11 @@ const pending=new Map();
 function send(url,opt={}){const k=url+opt.body;if(pending.has(k))return pending.get(k);say('Working…');const p=(async()=>{try{const r=await fetch(url,{method:'POST',...opt}),d=await r.json();if(!r.ok)throw new Error(d.error);say('');return d}catch(e){say(e.message||'Could not reach the StudyLens server.');throw e}finally{pending.delete(k)}})();pending.set(k,p);return p}
 const call=(u,d={})=>send(u,{body:JSON.stringify({user:$('user').value.trim(),...d})});
 const home='.welcome,.hero,.stats,.section-head,.workspace,.topic-area';
-function show(dash,name){document.querySelectorAll(home).forEach(e=>e.classList.toggle('hidden',!dash));$('main').classList.toggle('hidden',dash);$('main').replaceChildren();$('crumb').textContent=name;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.v===view))}
+function show(dash,name){voiceStop();audioStop();document.querySelectorAll(home).forEach(e=>e.classList.toggle('hidden',!dash));$('main').classList.toggle('hidden',dash);$('main').replaceChildren();$('crumb').textContent=name;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.v===view))}
 let seq=0,paid=false;
 const nav=h=>{if(location.hash==='#'+h)route();else location.hash=h};
 const go=v=>nav(v),open_=(id,marks=5)=>{paid=true;nav(`study-${id}-${marks}`)},recall=(id,t,marks)=>nav(`recall-${id}-${marks}`);
-async function render(v){const n=++seq;view=v;show(v==='home',{home:'Dashboard',library:'My materials',pyq:'PYQ Intelligence',syllabus:'Syllabus',prep:'My preparation',revision:'Revision',progress:'Progress'}[v]);if(!$('user').value.trim())return say('Enter your name at the top to open your library.');try{const d=await call('/list');if(n!==seq)return;data=d}catch{return}
+async function render(v){const n=++seq;view=v;show(v==='home',{home:'Dashboard',library:'My materials',pyq:'PYQ Intelligence',syllabus:'Syllabus',prep:'My preparation',radar:'Blind-spot radar',viva:'Viva and application',diagrams:'Diagrams',revision:'Revision',progress:'Progress'}[v]);if(!$('user').value.trim())return say('Enter your name at the top to open your library.');try{const d=await call('/list');if(n!==seq)return;data=d}catch{return}
  const T=data.topics,done=T.filter(t=>t.score!=null),m=$('main');
  if(v==='home'){$('statTopics').textContent=T.length;$('statPractised').textContent=done.length;$('statAverage').textContent=done.length?Math.round(done.reduce((a,t)=>a+t.score,0)/done.length)+'%':'—';
   const g=$('topics');g.replaceChildren();if(!T.length)make('div','empty','Upload a PDF to create your first topic.',g);
@@ -100,6 +107,8 @@ async function render(v){const n=++seq;view=v;show(v==='home',{home:'Dashboard',
   if(done.length)make('p','topic-meta',`${done.filter(t=>t.revision.due).length} due for revision · ${done.filter(t=>t.revision.status==='weak').length} weak`,g)}
  if(v==='pyq')await pyqView(n);
  if(v==='syllabus'||v==='prep')await prepView(v,n);
+ if(v==='radar'||v==='viva')await learnView(v,n);
+ if(v==='diagrams')await diagramView(v,n);
  if(v==='library'){const q=make('input','user-input','',m);q.placeholder='Search topics';q.setAttribute('aria-label','Search topics');q.oninput=()=>m.querySelectorAll('[data-t]').forEach(e=>e.classList.toggle('hidden',!e.dataset.t.includes(q.value.toLowerCase())));if(!T.length&&!data.docs.length)make('div','empty','Nothing here yet. Add a PDF from the Dashboard.',m);
   [...new Set(data.docs.map(d=>d.subject))].forEach((s,i)=>{const h=make('h2','','',m);make('span','dot','',h).style.background=['#635bdf','#16866a','#d88942','#d85b65'][i%4];h.append(s);
    for(const d of data.docs.filter(d=>d.subject===s)){const r=make('div','row','',m);make('strong','',`${d.name} · ${d.pages} pages `,r);btn(r,'Remove',()=>{if(r.dataset.sure)return call('/delete',{doc:d.id}).then(()=>go(v));r.dataset.sure=1;say('Press Remove again to delete this file and its scores.')});T.filter(t=>t.doc===d.id).forEach(t=>topic(r,t))}});
@@ -118,15 +127,16 @@ async function study(id,marks,cached){const at=location.hash;let c;try{c=await c
  if(!c.points.length){make('p','','No point passed the evidence check, so this card cannot be graded.',a);btn(a,'Generate again (uses credits)',async()=>{try{await call('/card',{id,marks,fresh:true})}catch{return}open_(id,marks)})}
  list_(a,'Not supported by your document (excluded from grading)',c.unsupported,p=>`${p.text} · ${p.why}`);
  if(c.mnemonic){make('h2','','Memory aid',a);make('p','',c.mnemonic,a)}list_(a,'Practice questions',c.questions);list_(a,'Source pages',[...new Set(c.points.map(p=>p.page))],n=>'Page '+n);
- btn(a,'Listen',async()=>{const r=await call('/speak',{text:c.explanation});new Audio('data:audio/wav;base64,'+r.audio).play()});if(c.points.length)btn(a,'Hide notes and recall',()=>recall(id,c.title,marks),true)}
-function recallView(id,title,marks){show(false,'Recall');const w=make('div','recall-box','',$('main'));btn(w,'Back to notes',()=>open_(id,marks));make('h2','',`Write a ${marks}-mark answer on ${title}`,w);const l=make('select','','',w);l.setAttribute('aria-label','Answer language');[['en-IN','English'],['hi-IN','Hindi or Hinglish'],['mr-IN','Marathi']].forEach(([v,n])=>make('option','',n,l).value=v);const t=make('textarea','','',w);t.setAttribute('aria-label','Your answer');const key=`draft-${$('user').value.trim()}-${id}-${marks}`;try{t.value=localStorage.getItem(key)||''}catch{}t.oninput=()=>{try{localStorage.setItem(key,t.value)}catch{}};const out=make('div','','');
- btn(w,'Check my answer',async()=>{let r;try{r=await call('/check',{id,marks,lang:l.value,answer:t.value})}catch{return}out.replaceChildren();out.className='feedback';make('div','score',r.score+'%',out);make('p','',`Score ${r.score} = coverage ${r.coverage} − errors ${r.penalty} − depth ${r.depth.deduction} (never below 0).`,out);make('p','','Coverage weighs essential points 3, important 2, supporting 1; partial earns half. A major error costs 15, a minor one 5. AI judgement can be wrong, so check the reasons below.',out);make('p','',`Depth for ${marks} marks: ${r.depth.level.replace('_',' ')}. ${r.depth.note}`,out);
+ const listenTo=listenPanel(a,c);askPanel(a,id);o.querySelectorAll('li').forEach((li,i)=>btn(li,'Listen to this point',()=>listenTo(c.points[i].text)));
+ if(c.points.length)btn(a,'Hide notes and recall',()=>recall(id,c.title,marks),true)}
+function recallView(id,title,marks){show(false,'Recall');const w=make('div','recall-box','',$('main'));btn(w,'Back to notes',()=>open_(id,marks));make('h2','',`Write a ${marks}-mark answer on ${title}`,w);const l=make('select','','',w);l.setAttribute('aria-label','Answer language');[['en-IN','English'],['hi-IN','Hindi or Hinglish'],['mr-IN','Marathi']].forEach(([v,n])=>make('option','',n,l).value=v);const t=make('textarea','','',w);t.setAttribute('aria-label','Your answer');const key=`draft-${$('user').value.trim()}-${id}-${marks}`;try{t.value=localStorage.getItem(key)||''}catch{}t.oninput=()=>{try{localStorage.setItem(key,t.value)}catch{}};mic(w,t,()=>l.value);const out=make('div','','');
+ btn(w,'Check my answer',async()=>{let r;try{r=await call('/check',{id,marks,lang:l.value,answer:t.value})}catch{return}out.replaceChildren();out.className='feedback';make('div','score',r.score+'%',out);speaker(out,'🔊 Hear feedback',()=>`You scored ${r.score} percent. ${r.missing.length?'Missing: '+r.missing.map(p=>p.concept).join(', ')+'.':'No concepts missing.'} ${r.errors.map(e=>e.correction).join(' ')} ${r.next?'Revise next: '+r.next:''}`,()=>l.value);make('p','',`Score ${r.score} = coverage ${r.coverage} − errors ${r.penalty} − depth ${r.depth.deduction} (never below 0).`,out);make('p','','Coverage weighs essential points 3, important 2, supporting 1; partial earns half. A major error costs 15, a minor one 5. AI judgement can be wrong, so check the reasons below.',out);make('p','',`Depth for ${marks} marks: ${r.depth.level.replace('_',' ')}. ${r.depth.note}`,out);
  const why=x=>`${withPage(x)}. ${x.feedback}`+(x.evidence?` You wrote: “${x.evidence}”`:'');
  list_(out,'Concepts understood',r.covered,why);list_(out,'Partially understood',r.partial,why);list_(out,'Missing concepts',r.missing,why);list_(out,'Incorrect statements',r.errors,e=>`${e.severity} ${e.type}: “${e.student_says}” → ${e.correction}`);list_(out,'Improved model answer',r.model,withPage);list_(out,'Exact terms you could add (does not affect score)',r.keywords);if(r.next)make('p','','Revise next: '+r.next,out);if(l.value!=='en-IN')make('p','','Graded from this translation: '+r.english,out);make('p','','Revise again on '+r.due,out)},true);w.append(out)}
 const focusUpload=()=>{go('home');$('file').click()};
 const saveStyle=()=>call('/style',{style:$('style').value}).then(()=>say('Preference saved.'),()=>{});
 async function route(){const [v,id,marks]=(location.hash.slice(1)||'home').split('-'),p=paid;paid=false;
- if(!id)return render(['library','syllabus','prep','pyq','revision','progress'].includes(v)?v:'home');++seq;if(!$('user').value.trim())return render('home');
+ if(!id)return render(['library','radar','viva','diagrams','syllabus','prep','pyq','revision','progress'].includes(v)?v:'home');++seq;if(!$('user').value.trim())return render('home');
  if(v==='study')return study(+id,+marks,!p);
  try{const s=await call('/source',{id:+id});show(false,v==='recall'?'Recall':'Source text');if(v==='recall')return recallView(+id,s.title,+marks);btn($('main'),'Back',()=>go(view));make('h2','',s.title,$('main'));make('pre','',s.text,$('main'))}catch{}}
 window.onhashchange=route;
@@ -146,6 +156,7 @@ async function pyqView(n){const d=await call('/pyq/list',{subject:subj});if(n!==
   act(t,'Remove paper','/pyq/delete',{id:p.id},'Press again to remove this paper.');act(t,'Reprocess','/pyq/reprocess',{id:p.id},'Press again: your question edits for this paper will be lost.');
   const y=make('input','user-input','',t);y.value=p.year;y.setAttribute('aria-label','Year');const z=make('input','user-input','',t);z.value=p.session||'';z.placeholder='Session';z.setAttribute('aria-label','Paper session');y.onchange=z.onchange=()=>call('/pyq/year',{id:p.id,year:y.value,session:z.value}).then(again);
   Q.filter(x=>x.paper===p.id).forEach(x=>{const r=make('div','row','',t),I={},part=/^(\d*)(.*)$/.exec(x.number||'');make('div','topic-meta',`Page ${x.page}${x.review?' · Please review':''}`,r);for(const [k,l,v] of [['number','Question number',part[1]],['sub','Subquestion',part[2]],['marks','Marks',x.marks],['unit','Unit',x.unit],['qtype','Question type',x.qtype]]){I[k]=make('input','user-input','',r);I[k].value=v||'';I[k].placeholder=l;I[k].setAttribute('aria-label',l)}const a=make('textarea','','',r);a.value=x.text;a.style.cssText='width:100%;min-height:4rem';a.setAttribute('aria-label','Question text');if(x.raw){const o=make('details','','',r);make('summary','','Original extracted text',o);make('pre','',x.raw,o)}
+   if(d.topics.length){const pt=make('select','','',r);pt.setAttribute('aria-label','Practice against notes topic');d.topics.forEach(([i,n])=>make('option','',n,pt).value=i);if(x.match)pt.value=x.match.id;btn(r,'Practise this question',async()=>{const v=await call('/learn/viva/start',{topic:+pt.value,mode:'question',question:x.id});try{sessionStorage.setItem('viva-'+$('user').value.trim(),v.id)}catch{}go('viva')})}
    btn(r,'Save',async()=>{await call('/pyq/edit',{id:x.id,number:I.number.value+I.sub.value,qtype:I.qtype.value,marks:I.marks.value,unit:I.unit.value,text:a.value});again()});if(x.match)btn(r,`Study possible match: ${x.match.title}`,()=>open_(x.match.id,x.marks<=2?2:x.marks>=8?10:5),true)})})}
 let uploading=false;
 const box=make('div','','',document.body);box.id='uploads';box.setAttribute('aria-live','polite');

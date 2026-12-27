@@ -124,7 +124,7 @@ def api(path,q,c,u,ask):
     own=lambda table:c.execute(f"select * from {table} where id=? and user=?",(q["id"],u)).fetchone() or (_ for _ in ()).throw(ValueError("Not found."))
     if path=="/prep/data":
         entries,qs,maps=load(c,u);r=c.execute("select data from profiles where user=?",(u,)).fetchone()
-        cols="id subject entry title type minutes priority marks day status".split()
+        cols="id subject entry title type minutes priority marks day status topic why".split()
         return {"entries":entries,"questions":list(qs.values()),"maps":maps,"profile":json.loads(r[0]) if r else {},"types":TYPES,
                 "tasks":[dict(zip(cols,r)) for r in c.execute(f"select {','.join(cols)} from tasks where user=? order by day='',day,pos",(u,))]}
     if path=="/prep/add":
@@ -173,6 +173,7 @@ def api(path,q,c,u,ask):
             elif a=="edit":
                 if q["type"] not in TYPES or not 0<int(q["minutes"])<=600: raise ValueError("Check the task type and minutes.")
                 if q["day"]: datetime.date.fromisoformat(q["day"])
-                c.execute("update tasks set title=?,type=?,minutes=?,day=?,auto=0 where id=?",(q["title"],q["type"],int(q["minutes"]),q["day"],q["id"]))
+                priority=q.get("priority")
+                c.execute("update tasks set title=?,type=?,minutes=?,day=?,priority=coalesce(?,priority),auto=0 where id=?",(q["title"],q["type"],int(q["minutes"]),q["day"],int(priority) if str(priority or "").strip() else None,q["id"]))
     else: raise ValueError("Unknown request.")
     c.commit();return out

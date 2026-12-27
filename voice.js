@@ -1,0 +1,20 @@
+const LANGS=[['en-IN','English'],['hi-IN','Hindi or Hinglish'],['mr-IN','Marathi']];
+let rec=null;
+function langSelect(p,label){const s=make('select','','',p);s.setAttribute('aria-label',label);LANGS.forEach(([v,t])=>make('option','',t,s).value=v);try{s.value=localStorage.getItem('lang')||'en-IN'}catch{}s.addEventListener('change',()=>{try{localStorage.setItem('lang',s.value)}catch{}});return s}
+function voiceStop(){if(rec){rec.discard=true;if(rec.r.state!=='inactive')rec.r.stop();rec=null}}
+function mic(parent,area,lang){const box=make('div','','',parent),note=()=>status;let status;
+ const b=btn(box,'🎤 Record',toggle),x=btn(box,'Cancel recording',voiceStop),retry=btn(box,'Retry transcription',()=>transcribe(last));status=make('div','topic-meta','Up to 29 seconds at a time. Record again to add more.',box);status.setAttribute('role','status');x.hidden=retry.hidden=true;let last=null;
+ const idle=m=>{b.textContent='🎤 Record';b.disabled=false;x.hidden=true;if(m)note().textContent=m};
+ async function transcribe(blob){b.disabled=true;retry.hidden=true;status.textContent='Transcribing…';try{const d=await send('/stt',{headers:{'X-User':encodeURIComponent($('user').value.trim()),'X-Lang':lang(),'Content-Type':blob.type||'audio/webm'},body:blob});if(!area.isConnected)return;area.value=(area.value.trim()?area.value.trimEnd()+' ':'')+d.transcript;area.dispatchEvent(new Event('input'));idle('Added. Check and edit the text before submitting.')}catch(e){retry.hidden=false;idle(`${e&&e.message||'Transcription failed.'} You can retry or type instead.`)}}
+ async function toggle(){if(rec){if(rec.box===box){x.hidden=true;rec.r.stop()}else say('Another recording is running.');return}
+  if(!navigator.mediaDevices||!window.MediaRecorder)return idle('This browser cannot record. Please type instead.');
+  const at=location.hash;let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return idle(e.name==='NotAllowedError'?'Microphone permission was denied. Allow it in the browser, or type instead.':e.name==='NotFoundError'?'No microphone was found. Type instead.':'The microphone could not start. Type instead.')}
+  if(location.hash!==at||!box.isConnected){stream.getTracks().forEach(t=>t.stop());return}
+  if(au)au.pause();const r=new MediaRecorder(stream),parts=[],me={r,box};rec=me;let n=0;const timer=setInterval(()=>{status.textContent=`Recording… ${++n}s`;if(n>=29&&r.state==='recording')r.stop()},1000);
+  r.ondataavailable=e=>parts.push(e.data);r.onstop=()=>{clearInterval(timer);stream.getTracks().forEach(t=>t.stop());if(rec===me)rec=null;if(me.discard)return idle('Recording discarded.');last=new Blob(parts,{type:r.mimeType});if(!last.size)return idle('Nothing was recorded.');transcribe(last)};
+  r.start();b.textContent='■ Stop';x.hidden=false;status.textContent='Recording… 0s'}}
+function speaker(parent,label,text,lang){const out=make('div','topic-meta','',null);let mine=null;const b=btn(parent,label,play);parent.append(out);
+ async function play(){if(mine&&au===mine&&!mine.paused){audioStop();b.textContent=label;return}audioStop();const at=tk;b.disabled=true;try{const r=await call('/speak',{text:text(),lang:lang()});if(at!==tk||!b.isConnected)return;if(lang()!=='en-IN')out.textContent=r.text;au=mine=new Audio('data:audio/wav;base64,'+r.audio);au.onended=au.onpause=()=>b.textContent=label;b.textContent='Stop audio';await au.play()}catch{b.textContent=label}finally{b.disabled=false}}
+ return play}
+function askPanel(parent,id){const d=make('details','player','',parent);make('summary','','Ask about this topic (type or speak)',d);const l=langSelect(d,'Question language'),q=make('textarea','','',d);q.setAttribute('aria-label','Your question');q.style.cssText='width:100%;min-height:4rem';mic(d,q,()=>l.value);const out=make('div','','',null);
+ btn(d,'Ask',async()=>{const r=await call('/ask',{id,question:q.value,lang:l.value});out.replaceChildren();make('p','',r.answer,out);make('div','topic-meta',r.quote?`From your notes: “${r.quote}”`:'Not confirmed by a quote from your notes. Treat with care.',out);speaker(out,'🔊 Hear answer',()=>r.english,()=>l.value)},true);d.append(out)}
