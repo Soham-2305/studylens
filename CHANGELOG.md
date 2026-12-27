@@ -1,6 +1,19 @@
 # Changelog
 Only V3.1 is in the public Git history (commit `7acbe79`, 2026-12-26). Later entries come from the delivered project ZIPs and **cannot be verified from Git**; no release dates are claimed for them.
 
+## 6.5
+- Fixed "A diagram needs between 1 and 40 connections": generated diagrams are cleaned (duplicate, self, dangling and incomplete connections removed) and trimmed to 40 instead of being rejected.
+- One evidence-checked repair call when a reply has nodes but no usable connections; never more than two calls per diagram.
+- Added mind map and comparison types, topic-specific failure messages, a loading state and duplicate-click protection.
+
+## 6.4
+- Live reply handling: more output room, one retry, diagnostics. Diagram "auto" type and clearer errors.
+- Fixed: stuck misconceptions, duplicate concepts, upload panel, Listen pause. Added next actions and completion dates.
+- PYQ repeat cards and code-noise removal. Removed My Preparation (stored data is kept).
+
+## 6.3
+- Added `test_e2e.py` and `E2E_REPORT.md`; Windows encoding fix in `test_env.py`. Application code unchanged.
+
 ## 6.2
 - The Sarvam key loads from a local `.env` file (`python-dotenv`); terminal variables still override it.
 

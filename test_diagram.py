@@ -7,7 +7,7 @@ P={"concept":"Flow","text":"Input goes to the parser.","quote":"the input goes t
 c=app.db();c.execute("insert into topics(id,user,title,page,body,card) values(1,'a','Compiler',1,'First the input goes to the parser. Then the parser builds a tree.',?)",(json.dumps({"4|5|acronym":{"points":[P]}}),))
 c.execute("insert into questions(id,user,paper,number,text) values(7,'a',1,'1','Explain the parser')");c.commit()
 j=lambda p,**k:app.api(p,{"user":"a",**k})
-app.ask=lambda s,u:{"edges":[{"from":"Input","to":"Parser","label":"tokens","quote":"the input goes to the parser"},{"from":"Parser","to":"Database","label":"x","quote":"nothing like this here"}]}
+app.ask=lambda s,u,*_:{"edges":[{"from":"Input","to":"Parser","label":"tokens","quote":"the input goes to the parser"},{"from":"Parser","to":"Database","label":"x","quote":"nothing like this here"}]}
 assert len(j("/diagram/generate",topic=1,kind="flowchart")["dropped"])==1
 j("/diagram/save",topic=1,kind="block",text="Input -> Parser : tokens\nParser -> Tree : builds")
 i=j("/diagram/list")["items"][0]["id"]

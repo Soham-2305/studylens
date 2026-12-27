@@ -13,7 +13,7 @@ function listenPanel(parent,c){
  const start=()=>au.play().catch(()=>set('paused','Press Play to start.'));
  async function load(){audioStop();const mine=tk;set('loading','Preparing audio…');let r;try{r=await call('/speak',{text:items[pick.selectedIndex][1],lang:lang.value})}catch(e){if(mine===tk)set('error',`Audio failed. ${e&&e.message||''} Press Play to try again.`);return}if(mine!==tk)return;
   auUrl=URL.createObjectURL(new Blob([Uint8Array.from(atob(r.audio),x=>x.charCodeAt(0))],{type:'audio/wav'}));au=new Audio(auUrl);if(lang.value!=='en-IN')preview.textContent=r.text;const saved=r.new_characters?'':' (saved audio, no credits used)';
-  au.onloadedmetadata=au.ontimeupdate=tick;au.onplay=()=>set('playing','Playing'+saved);au.onpause=()=>{if(au&&!au.ended&&au.currentTime>0)set('paused','Paused')};au.onended=()=>set('completed','Finished');set('paused','Ready');start()}
+  au.onloadedmetadata=au.ontimeupdate=tick;au.onplay=()=>set('playing','Playing'+saved);au.onpause=()=>{if(au&&!au.ended&&box.dataset.state==='playing')set('paused','Paused')};au.onended=()=>set('completed','Finished');set('paused','Ready');start()}
  const play=b('Play',()=>!au?load():au.paused?start():au.pause());
  const stop=b('Stop',()=>{au.pause();au.currentTime=0;set('stopped','Stopped')}),replay=b('Replay',()=>{au.currentTime=0;start()});
  const back=b('−10s',()=>{au.currentTime=Math.max(0,au.currentTime-10);tick()}),fwd=b('+10s',()=>{au.currentTime=Math.min(au.duration,au.currentTime+10);tick()});

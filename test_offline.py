@@ -3,6 +3,23 @@ import os;os.environ["STUDYLENS_NO_DOTENV"]="1"  # tests must never pick up a re
 import os,sys,json,tempfile,datetime,threading
 os.environ["DB"]=tempfile.mktemp();os.environ.pop("SARVAM_API_KEY",None);sys.dont_write_bytecode=True
 import app
+toc="Contents\n1 Interfaces 3\n1.1 Introduction . . . . . . 3\n1.2 Displays . . . . . . 4\n1.3 Input . . . . . . 5\n"
+found=app.split([toc,"1 Interfaces\n"+"Augmented reality interfaces overlay digital content on the real world. "*3])
+assert [x[1] for x in found]==[2] and ". . ." not in found[0][2] and app.diagram.contents_only(toc)
+# contents pages WITHOUT dotted leaders (the real ARVR case: "1 User Interfaces in Augmented Reality 3")
+toc2="Contents\n"+"\n".join(f"{i} {n} {p}" for i,(n,p) in enumerate([("User Interfaces in Augmented Reality",3),("Displays for Augmented Reality",5),("Tracking and Registration",7),("Input Devices",9),("Interaction Techniques",11),("Where to Use Augmented Reality",14)],1))
+real2="1 User Interfaces in Augmented Reality\n"+"Augmented reality interfaces overlay digital content on the real world and let users interact with it. "*4
+prose="Augmented reality interfaces overlay digital content on the real world. Users can look at labels and 3 menus at once.\nThe headset tracks head movement and updates the view about 60 times every second.\nLatency above 20 ms makes virtual objects appear to swim, which is why tracking matters so much.\nMost systems therefore combine inertial sensors with camera based tracking for 2 reasons: speed and drift.\n"
+assert app.diagram.contents_only(toc2) and not app.diagram.contents_only(prose) and not app.diagram.contents_only(real2)
+f2_=app.split([toc2,real2]);assert [x[1] for x in f2_]==[2] and "Where to Use" not in f2_[0][2],f2_
+assert app.split([prose*2,prose*2])  # ordinary prose pages are never mistaken for contents
+assert app.split([toc2,toc2.replace("Contents","Contents (continued)"),real2])[0][1]==3  # a second contents page is skipped too
+# pages that merely end in numbers are NOT contents pages
+spec="Display specifications\nLatency 20\nRefresh rate 90\nResolution 1080\nField of view 110\nWeight 500\nBattery life 180\n"
+refs="References\nAzuma R. A survey of augmented reality 1997\nBillinghurst M. A survey of AR 2015\nCarmigniani J. Augmented reality technologies 2011\nZhou F. Trends in augmented reality tracking 2008\n"
+quiz="Practice questions\n1 Define augmented reality 5\n2 State two uses of tracking 2\n3 Explain registration error 10\n4 List display types 2\n"
+for x in (spec,refs,quiz): assert not app.diagram.contents_only(x) and not any(app.diagram.contents_flags([x,x,x])),x
+assert app.diagram.contents_flags([toc2,real2])==[True,False] and app.diagram.contents_flags([toc2])==[False]
 from reportlab.pdfgen import canvas
 def pdf(pages):
     f=tempfile.mktemp();p=canvas.Canvas(f)
@@ -115,6 +132,6 @@ else:
             g.goto("http://127.0.0.1:8765");g.fill("#user","a");g.press("#user","Tab");g.wait_for_timeout(500)
             for v in ("revision","progress","library"): g.click(f"[data-v={v}]");g.wait_for_timeout(300)
             g.reload();g.wait_for_timeout(500);assert g.inner_text("#crumb")=="My materials" and g.locator("#main .row").count()
-            g.click("#main >> text=Study");g.click("text=Hide notes and recall");g.wait_for_selector("textarea");g.fill("textarea","lower");g.reload();g.wait_for_selector("textarea");assert g.input_value("textarea")=="lower";g.click("text=Check my answer");g.wait_for_selector(".score")
+            g.click("#main .subject >> nth=0");g.click("#main >> text=Study");g.click("text=Hide notes and recall");g.wait_for_selector("textarea");g.fill("textarea","lower");g.reload();g.wait_for_selector("textarea");assert g.input_value("textarea")=="lower";g.click("text=Check my answer");g.wait_for_selector(".score")
             print(width,"browser errors:",errs,"sideways scroll:",g.evaluate("document.documentElement.scrollWidth>innerWidth"))
         b.close();w.stop()

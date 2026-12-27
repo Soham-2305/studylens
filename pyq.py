@@ -15,9 +15,10 @@ def qtype(t):
     for name,p in (("Comparison","differentiate|compare|distinguish"),("Diagram","draw|diagram|flow ?chart"),("Numerical","calculate|compute|solve|find"),("Definition","define|what is"),("Short note","short note")):
         if re.search(rf"(?i)\b({p})\b",t): return name
     return "Theory"
+NOISE=re.compile(r"\b(?=[A-Z0-9]*[A-Z])(?=(?:[A-Z]*\d){2})[A-Z0-9]{8,}\b")
 def extract(text):
     out=[];cur=None;num=letter=unit="";page=1;skipped=0;last=item=0
-    for x in (l.strip() for l in text.splitlines()):
+    for x in (NOISE.sub("",l).strip() for l in text.splitlines()):
         if m:=re.match(r"^\[page (\d+)\]$",x): page=int(m[1]);continue
         if not x: continue
         if m:=re.match(r"(?i)^(unit|module|section|part)\s*[-–:]?\s*([ivx]+|\d+|[a-f])\b.{0,40}$",x):

@@ -21,15 +21,6 @@ a,b=x["maps"];j("/prep/map",question=a["question"],entry=a["entry"],status="reje
 j("/prep/match",subject="DBMS");assert sorted(m["status"] for m in j("/prep/data")["maps"])==["confirmed","rejected"]
 assert fails("/prep/entry",user="b",id=E["Keys"]["id"]) and not j("/prep/data",user="b")["entries"]
 app.ask=lambda s,u:{"maps":[{"question":999,"entry":1}]};assert fails("/prep/ai-match",subject="DBMS")
-u=prep.read_instructions("I have three days. Unit 1 is completed. I haven't studied Unit 2. Focus on 5-mark and 10-mark questions. I can study four hours daily.")
-assert u=={"days":3,"hours":4.0,"done_units":["1"],"focus_units":["2"],"marks":[5,10]},u
-j("/prep/profile",data={"instructions":"Unit 1 is completed. 1 day. 1 hour daily.","exam":""});r=j("/prep/plan",subject="DBMS")
-T=j("/prep/data")["tasks"];assert r["unscheduled"]>0 and T[0]["title"].endswith("Deadlock") and [t["type"] for t in T if t["title"].endswith("Keys")]==["Revise"]
-t=T[0]["id"];j("/prep/task",action="toggle",id=t);j("/prep/task",action="add",title="Mine",subject="DBMS");j("/prep/plan",subject="DBMS")
-T=j("/prep/data")["tasks"];assert [x for x in T if x["id"]==t][0]["status"]=="done" and any(x["title"]=="Mine" for x in T)
-assert len({(x["entry"],x["type"]) for x in T if x["entry"]})==len([x for x in T if x["entry"]])
-j("/prep/task",action="edit",id=t,title="Edited",type="Viva",minutes=10,day="2027-01-02");j("/prep/task",action="postpone",id=t)
-assert [x for x in j("/prep/data")["tasks"] if x["id"]==t][0]["day"]=="2027-01-03" and j("/prep/data")["profile"]["instructions"]
 assert len(j("/pyq/list")["questions"])==3
 print("All Phase 2 tests passed")
 try:
@@ -43,6 +34,5 @@ else:
         g.goto("http://127.0.0.1:8767");g.fill("#user",f"w{width}");g.press("#user","Tab");g.wait_for_timeout(500);g.click("[data-v=syllabus]")
         g.fill("[aria-label='Subject name']","OS");g.set_input_files("[aria-label='Syllabus PDF']",f);g.wait_for_timeout(800);assert "Deadlock" in g.input_value("textarea");g.click("button:text-is('Save topics')");g.wait_for_selector("h2:has-text('Unit 1')")
         g.click("summary:has-text('Keys')");g.fill("[aria-label=Topic] >> visible=true","Candidate keys");g.click("button:text-is('Save') >> visible=true");g.wait_for_selector("summary:has-text('Candidate keys')")
-        g.click("[data-v=prep]");g.click("text=Generate plan");g.wait_for_selector("text=Planned");g.click("button:text-is('Complete') >> nth=0");g.wait_for_selector("#main strong:has-text('✓')");g.reload();g.wait_for_selector("#main strong:has-text('✓')")
         print(width,"browser passed; errors:",errs,"sideways:",g.evaluate("document.documentElement.scrollWidth>innerWidth"));assert not errs
     br.close();w.stop()

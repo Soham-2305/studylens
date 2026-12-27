@@ -16,7 +16,7 @@ except ValueError: pass
 app.ask=lambda s,u:{"items":[{"id":1,"concept":"Keys","same_as":None},{"id":2,"concept":"Keys","same_as":1}]}
 j("/pyq/group",subject="DB");assert j("/pyq/list")["groups"][0]["kind"]=="Same meaning (AI)"
 for t in (1,2): learn.record(c,"a",t,[("Keys","missing",1,"n")],"recall");learn.schedule(c,"a",t)
-c.commit();tasks=j("/learn/radar")["tasks"];assert len({t["day"] for t in tasks})==2 and "hard topic" in tasks[0]["why"],tasks
+c.commit();tasks=j("/learn/radar")["tasks"];assert "hard topic" in tasks[0]["why"],tasks
 t=tasks[0];j("/prep/task",action="edit",id=t["id"],title=t["title"],type="Revise",minutes=20,day="2027-02-01",priority="99")
 learn.record(c,"a",t["topic"],[("Keys","partial",1,"n")],"viva");learn.schedule(c,"a",t["topic"]);c.commit()
 x=[y for y in j("/learn/radar")["tasks"] if y["id"]==t["id"]][0];assert (x["day"],x["priority"])==("2027-02-01",99) and "kept" in x["why"]

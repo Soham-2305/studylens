@@ -14,11 +14,19 @@ function draw(parent,text){const edges=[],notes=[],attrs={};text.split('\n').for
   else el('rect',{x:x-85,y:t,width:170,height:h,rx:list(n).length?0:8,...look,'data-shape':list(n).length?'entity':'box'},s);
   el('text',{x,y:t+22,'text-anchor':'middle',fill:'#171b33','font-weight':list(n).length?'bold':'normal'},s,bare(n).slice(0,26));list(n).forEach((a,i)=>el('text',{x:x-75,y:t+40+i*15,fill:'#171b33'},s,a))});
  list_(parent,'Components and connections',[...notes.map(x=>`${x[0]}: ${x[1]}`),...edges.map(([a,b,l])=>`${a} leads to ${b}${l?' ('+l+')':''}`)])}
+let drawing=false;
+function drawButton(){const b=$('generate');if(b){b.disabled=drawing;b.textContent=drawing?'Generating…':'Generate from notes (uses credits)'}}
 async function diagramView(v,n){const m=$('main'),d=await call('/diagram/list');if(n!==seq)return;if(!d.topics.length)return make('div','empty','Upload notes first. Diagrams are tied to your topics.',m);
  const area=(p,label,val='')=>{const a=make('textarea','','',p);a.setAttribute('aria-label',label);a.placeholder='Input -> (Process) : data\n(Process) -> [Store] : save\nStudent -> Course : enrols M:N\nStudent . roll, name';a.value=val;a.style.cssText='width:100%;min-height:8rem';return a};
- const f=make('div','row','',m),T=make('select','','',f),K=make('select','','',f);T.setAttribute('aria-label','Diagram topic');K.setAttribute('aria-label','Diagram type');d.topics.forEach(t=>make('option','',t.title,T).value=t.id);d.kinds.forEach(k=>make('option','',k,K));const mine=area(f,'New diagram');
- btn(f,'Generate from notes (uses credits)',async()=>{const r=await call('/diagram/generate',{topic:+T.value,kind:K.value});await render(v);if(r.dropped.length)say(`${r.dropped.length} unsupported connections were left out.`)});
- btn(f,'Save my own',async()=>{await call('/diagram/save',{topic:+T.value,kind:K.value,text:mine.value});render(v)},true);
+ const f=make('div','row','',m),T=make('select','','',f),K=make('select','','',f);T.setAttribute('aria-label','Diagram topic');K.setAttribute('aria-label','Diagram type');d.topics.forEach(t=>make('option','',t.title,T).value=t.id);['auto',...d.kinds].forEach(k=>make('option','',k,K));const mine=area(f,'New diagram');
+ const status=make('p','topic-meta','',m);status.setAttribute('role','status');
+ const gen=btn(f,'',async()=>{if(drawing)return;drawing=true;drawButton();status.textContent=`Generating a diagram for “${T.selectedOptions[0].text}”. This can take a minute.`;
+  let r;try{r=await call('/diagram/generate',{topic:+T.value,kind:K.value})}catch(e){say('');status.textContent=e instanceof TypeError||e instanceof SyntaxError?'Could not reach the StudyLens server.':e.message;return}finally{drawing=false;drawButton()}
+  if(location.hash!=='#diagrams')return say('Your diagram is saved. Open Diagrams to see it.');
+  await render(v);const newest=$('main').querySelector('details');if(newest)newest.open=true;
+  say([r.dropped.length&&`${r.dropped.length} unsupported connections were left out.`,r.skipped&&`${r.skipped} incomplete connections were ignored.`,r.trimmed&&`${r.trimmed} more connections were left out to stay within 40.`].filter(Boolean).join(' '))});
+ gen.id='generate';drawButton();
+ btn(f,'Save my own',async()=>{if(K.value==='auto')K.value='flowchart';await call('/diagram/save',{topic:+T.value,kind:K.value,text:mine.value});render(v)},true);
  d.items.forEach(x=>{const r=make('details','row','',m);make('summary','',`${x.title} · ${x.kind}`,r);const study=make('div','','',r);draw(study,x.text);const e=area(study,'Edit diagram',x.text);btn(study,'Save changes',async()=>{await call('/diagram/save',{id:x.id,topic:x.topic,kind:x.kind,text:e.value});render(v)});btn(study,'Open notes',()=>open_(x.topic));
   const del=btn(study,'Delete',async()=>{if(!del.dataset.sure){del.dataset.sure=1;return say('Press Delete again to remove this diagram.')}await call('/diagram/delete',{id:x.id});render(v)});
   const test=make('div','','',r);test.hidden=true;const a=area(test,'Reproduce diagram'),out=make('div','','',test);
