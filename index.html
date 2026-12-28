@@ -85,7 +85,7 @@ svg[aria-label=Diagram] [fill="#eeecff"]{fill:var(--brand-soft)}svg[aria-label=D
   <div class="side-bottom"><strong>Small steps. Strong memory.</strong><p>Learn a little, recall a little, remember a lot.</p><button onclick="focusUpload()">Upload study notes</button></div>
 </aside>
 <div class="main">
-  <header class="topbar"><div class="crumb">Workspace <span style="color:#c5c9d4">/</span> <b id="crumb">Dashboard</b></div><div class="top-actions"><input id="user" class="user-input" placeholder="Your name" aria-label="Your name"><div class="avatar" id="avatar">S</div></div></header>
+  <header class="topbar"><div class="crumb">Workspace <span style="color:#c5c9d4">/</span> <b id="crumb">Dashboard</b></div><div class="top-actions"><button id="keybtn" class="quiet-btn hidden" type="button" onclick="$('keydlg').showModal()">Add Sarvam key</button><input id="user" class="user-input" placeholder="Your name" aria-label="Your name"><div class="avatar" id="avatar">S</div></div></header>
   <main class="content">
     <section class="welcome"><div><div class="eyebrow">YOUR LEARNING SPACE</div><h1 id="greeting">Make learning stick.</h1><p>Turn your notes into knowledge you can actually remember.</p></div><div class="date-pill" id="today">✦ Your study workspace</div></section>
     <section class="hero">
@@ -123,11 +123,18 @@ svg[aria-label=Diagram] [fill="#eeecff"]{fill:var(--brand-soft)}svg[aria-label=D
   </main>
 </div>
 </div>
-<script src="/prep.js"></script>
-<script src="/voice.js"></script>
-<script src="/diagram.js"></script>
-<script src="/audio.js"></script>
-<script src="/learn.js"></script>
+<dialog id="keydlg" class="study-card" aria-labelledby="keytitle" style="width:min(92vw,420px)">
+  <h2 id="keytitle">Your Sarvam API key</h2>
+  <p>Optional. AI features use your own Sarvam credits. The key stays in this tab's memory, is sent to this server only to call Sarvam, and is not saved. Reloading the page clears it.</p>
+  <input id="keyinput" type="password" autocomplete="off" spellcheck="false" aria-label="Sarvam API key" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px">
+  <div class="btn-row"><button class="small-btn primary-btn" type="button" onclick="useKey($('keyinput').value)">Use key</button><button class="small-btn" type="button" onclick="useKey('')">Remove key</button><button class="small-btn" type="button" onclick="$('keydlg').close()">Cancel</button></div>
+</dialog>
+<script src="config.js"></script>
+<script src="prep.js"></script>
+<script src="voice.js"></script>
+<script src="diagram.js"></script>
+<script src="audio.js"></script>
+<script src="learn.js"></script>
 <script>
 const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t||'';
 let openSubject='';
@@ -135,7 +142,13 @@ let data={docs:[],topics:[]},view='home';
 const make=(tag,cls,text,parent)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;if(parent)parent.append(e);return e};
 const btn=(p,t,f,main)=>{const b=make('button',main?'small-btn primary-btn':'small-btn',t,p);b.onclick=f;return b};
 const pending=new Map();
-function send(url,opt={}){const k=url+opt.body;if(pending.has(k))return pending.get(k);say('Working…');const p=(async()=>{try{const r=await fetch(url,{method:'POST',...opt}),d=await r.json();if(!r.ok)throw new Error(d.error);say('');return d}catch(e){say(e.message||'Could not reach the StudyLens server.');throw e}finally{pending.delete(k)}})();pending.set(k,p);return p}
+const API=(window.STUDYLENS_API||'').replace(/\/+$/,'');
+// Public demo identity: a random token kept by this site and sent as a header, so no third-party cookies are needed.
+const visitorId=(()=>{const fresh=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');try{let v=localStorage.getItem('sl-visitor');if(!/^[\w-]{43}$/.test(v||'')){v=fresh();localStorage.setItem('sl-visitor',v)}return v}catch{return fresh()}})();
+let awake=!API;
+let sarvamKey='';  // demo visitors only: held in memory, never written to browser storage
+const useKey=v=>{sarvamKey=v.trim();$('keyinput').value='';$('keydlg').close();$('keybtn').textContent=sarvamKey?'Sarvam key added':'Add Sarvam key';say(sarvamKey?'Key added for this tab. It is checked when you first use an AI feature.':'Key removed.')};
+function send(url,opt={}){const k=url+opt.body;if(pending.has(k))return pending.get(k);opt={...opt,headers:{...opt.headers,'X-Visitor':visitorId,...(sarvamKey&&{'X-Sarvam-Key':sarvamKey})}};say(awake?'Working…':'Waking the server. The first load can take up to a minute.');const p=(async()=>{try{const r=await fetch(API+url,{method:'POST',...opt}),d=await r.json();awake=true;if(!r.ok)throw new Error(d.error);say('');return d}catch(e){say(!(e instanceof TypeError)&&e.message||'Could not reach the StudyLens server. Wait a moment, then try again.');throw e}finally{pending.delete(k)}})();pending.set(k,p);return p}
 const call=(u,d={})=>send(u,{body:JSON.stringify({user:$('user').value.trim(),...d})});
 const home='.welcome,.hero,.stats,.section-head,.workspace,.topic-area';
 function show(dash,name){voiceStop();audioStop();document.querySelectorAll(home).forEach(e=>e.classList.toggle('hidden',!dash));$('main').classList.toggle('hidden',dash);$('main').replaceChildren();$('crumb').textContent=name;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.v===view))}
@@ -212,10 +225,10 @@ const box=make('div','','',document.body);box.id='uploads';box.setAttribute('ari
 window.onbeforeunload=()=>uploading?true:undefined;
 function post(file,headers,row){const label=row.firstChild,bar=row.children[1],name=`${file.name} (${(file.size/1e6).toFixed(1)} MB)`,state=t=>label.textContent=`${name}: ${t}`;
  return new Promise((ok,no)=>{const fail=m=>{state('failed. '+m);bar.remove();no(new Error(m))};if(!file.name.toLowerCase().endsWith('.pdf'))return fail('Not a PDF.');if(file.size>maxMB*1e6)return fail(`Over the ${maxMB} MB limit.`);
-  const x=new XMLHttpRequest();let timer;x.open('POST','/upload');for(const [k,v] of Object.entries(headers))x.setRequestHeader(k,encodeURIComponent(v));x.setRequestHeader('X-Name',encodeURIComponent(file.name));
+  const x=new XMLHttpRequest();let timer;x.open('POST',API+'/upload');x.setRequestHeader('X-Visitor',visitorId);for(const [k,v] of Object.entries(headers))x.setRequestHeader(k,encodeURIComponent(v));x.setRequestHeader('X-Name',encodeURIComponent(file.name));
   x.upload.onprogress=e=>{bar.value=e.loaded/e.total;state(`uploading ${Math.round(100*e.loaded/e.total)}%`)};
   x.upload.onload=()=>{bar.removeAttribute('value');let n=0;const t=()=>state(`processing and extracting (${n++}s)`);t();timer=setInterval(t,1000)};
-  x.onerror=()=>{clearInterval(timer);fail('Connection lost. Check that python app.py is running.')};
+  x.onerror=()=>{clearInterval(timer);fail(API?'Connection lost. Wait a moment, then try again.':'Connection lost. Check that python app.py is running.')};
   x.onload=()=>{clearInterval(timer);let d;try{d=JSON.parse(x.responseText)}catch{d={error:'Unreadable server reply.'}}if(x.status!==200)return fail(d.error);bar.remove();state(d.duplicate?`already uploaded as ${d.duplicate}.`:`done, ${d.added} ${headers['X-Kind']?'questions':'topics'}.`+(d.skipped?` ${d.skipped} heading or instruction lines left out.`:'')+(d.unreadable?` ${d.unreadable} pages had no readable text.`:''));ok(d)};
   state('starting');x.send(file)})}
 async function uploadAll(files,headers){if(uploading)return say('An upload is already running.');if(!headers['X-User'])return say('Enter your name at the top, then choose the PDF again.');if(!files.length)return say('Choose a PDF first.');
@@ -226,7 +239,11 @@ const dz=$('dropzone');dz.ondragover=e=>{e.preventDefault();dz.classList.add('dr
 function named(){const n=$('user').value.trim();try{localStorage.setItem('name',n)}catch{}$('avatar').textContent=n?n[0].toUpperCase():'S';$('greeting').textContent=n?`Welcome back, ${n}.`:'Make learning stick.';route()}
 $('user').oninput=()=>{try{localStorage.setItem('name',$('user').value.trim())}catch{}};$('user').onchange=()=>{history.replaceState(null,'','#home');named()};try{$('user').value=localStorage.getItem('name')||''}catch{}named();
 let maxMB=100,subj='';
-fetch('/status',{method:'POST',body:'{}'}).then(r=>r.json()).then(s=>{maxMB=s.max_mb;$('today').textContent=s.ai?'AI key set (not yet verified)':'Offline: no AI key. Upload and reading work.'});
+if(API)demoMode();  // a separate backend is always the public demo
+fetch(API+'/status',{method:'POST',body:'{}',headers:{'X-Visitor':visitorId}}).then(r=>r.json()).then(s=>{maxMB=s.max_mb;$('today').textContent=s.ai?'AI key set (not yet verified)':'Offline: no AI key. Upload and reading work.';if(s.demo)demoMode()}).catch(()=>say('Could not reach the StudyLens server. Reload in a minute.'));
+function demoMode(){$('keybtn').classList.remove('hidden');$('user').classList.add('hidden');$('avatar').classList.add('hidden');$('user').value='Visitor';named();$('greeting').textContent='Explore StudyLens.';
+ document.querySelector('.welcome p').textContent='Public demo. Items marked Sample are examples. Uploads are temporary, so do not add private files.';$('today').textContent='Public demo · no password';
+ document.querySelector('.file-note').textContent=`PDF files · Selectable text · Up to ${maxMB} MB`}
 </script>
 </body>
 </html>

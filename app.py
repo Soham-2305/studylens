@@ -1,4 +1,4 @@
-import os,io,re,hashlib,tempfile,base64,wave,hmac,diagram,learn,pyq,prep,threading,time,json,sqlite3,datetime,urllib.request,urllib.error,urllib.parse
+import os,io,re,hashlib,tempfile,base64,wave,hmac,demo,diagram,learn,pyq,prep,threading,time,json,socket,sqlite3,datetime,urllib.request,urllib.error,urllib.parse
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from pypdf import PdfReader
 from dotenv import load_dotenv
@@ -7,6 +7,15 @@ if not os.getenv("STUDYLENS_NO_DOTENV"):
     load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)),".env"),encoding="utf-8-sig")  # terminal variables win
 KEY=os.getenv("SARVAM_API_KEY","").strip()
 if KEY=="your_sarvam_api_key_here": KEY=""
+DEMO=os.getenv("PUBLIC_DEMO_MODE","").strip().lower() in ("1","true","yes","on")
+if DEMO: KEY=""  # anonymous visitors must never spend the owner's key
+REQ=threading.local()  # the current visitor's own key, for this request's thread only; never stored or logged
+def api_key(): return getattr(REQ,"key","") if DEMO else KEY
+# The one other website allowed to call this server, in demo mode only. An origin has no path.
+FRONTEND=os.getenv("FRONTEND_ORIGIN","https://soham-2305.github.io").strip().rstrip("/")
+if DEMO and not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?",FRONTEND): raise SystemExit("FRONTEND_ORIGIN must be one https origin such as https://name.github.io, with no path or wildcard.")
+CORS_HEADERS="Content-Type, X-Visitor, X-Sarvam-Key, X-User, X-Name, X-Subject, X-Year, X-Session, X-Kind, X-Lang"
+NEED_KEY="This AI feature needs your own Sarvam API key. Choose 'Add Sarvam key' at the top. Saved and sample work is free to explore."
 def db():
     c=sqlite3.connect(os.getenv("DB","studylens.db"))
     c.executescript("""create table if not exists topics(id integer primary key,user,title,page int,body,card);
@@ -20,6 +29,9 @@ def db():
 MAX_MB=int(os.getenv("MAX_UPLOAD_MB","100"))
 MAX_PAGES=int(os.getenv("MAX_PAGES","1000"));MAX_SECONDS=int(os.getenv("MAX_EXTRACT_SECONDS","120"))
 LOCK=threading.Lock()
+DRAIN_SECONDS=30  # longest a refused request may spend sending the body we are throwing away
+if os.getenv("PUBLIC_DEMO_MODE","").strip().lower() in ("1","true","yes","on"):
+    MAX_MB=min(MAX_MB,demo.MAX_UPLOAD_MB);MAX_PAGES=min(MAX_PAGES,demo.MAX_PAGES);MAX_SECONDS=min(MAX_SECONDS,demo.MAX_SECONDS)
 class Fail(ValueError):
     def __init__(s,message,code): super().__init__(message);s.code=code
 def read_pages(f):
@@ -52,15 +64,17 @@ def spend():
     ok=c.execute("update usage set n=n+1 where day=? and n<?",(day,DAILY)).rowcount;c.commit()
     if not ok: raise ValueError("Today's AI request limit for this demo is used up. Saved work is still available.")
 def allowed(header):
-    if not PUBLIC: return True
+    if DEMO or not PUBLIC: return True
     try: given=base64.b64decode(header.split(" ",1)[1]).decode().split(":",1)[1]
     except Exception: return False
     return bool(CODE) and hmac.compare_digest(given.encode(),CODE.encode())
 def sarvam(path,data):
-    if not KEY: raise ValueError("No API key. Add SARVAM_API_KEY=your key to the .env file next to app.py, then restart StudyLens.")
-    if not (KEY.isascii() and KEY.isprintable()) or " " in KEY: raise ValueError("SARVAM_API_KEY has invalid characters. Check it in .env (or your terminal) and restart.")
-    spend();body,kind=encode(data)
-    r=urllib.request.Request("https://api.sarvam.ai"+path,body,{"api-subscription-key":KEY,"Content-Type":kind})
+    key=api_key()
+    if not key: raise ValueError(NEED_KEY if DEMO else "No API key. Add SARVAM_API_KEY=your key to the .env file next to app.py, then restart StudyLens.")
+    if not (key.isascii() and key.isprintable()) or " " in key or len(key)>200: raise ValueError("That Sarvam key has invalid characters. Add it again." if DEMO else "SARVAM_API_KEY has invalid characters. Check it in .env (or your terminal) and restart.")
+    if not DEMO: spend()  # the daily cap protects the owner's credits only
+    body,kind=encode(data)
+    r=urllib.request.Request("https://api.sarvam.ai"+path,body,{"api-subscription-key":key,"Content-Type":kind})
     try:
         with urllib.request.urlopen(r,timeout=120) as res:
             out=json.load(res)
@@ -69,7 +83,7 @@ def sarvam(path,data):
     except urllib.error.HTTPError as e:
         try: code=str(json.load(e)["error"]["code"])
         except Exception: code="unknown"
-        msg="Sarvam credits are used up." if code=="insufficient_quota_error" else HELP.get(e.code,"Sarvam request failed.")
+        msg="Sarvam credits are used up." if code=="insufficient_quota_error" else "Sarvam rejected your API key. Check it and add it again." if DEMO and e.code in (401,403) else HELP.get(e.code,"Sarvam request failed.")
         raise ValueError(f"{msg} (HTTP {e.code}, {code})") from None
     except (urllib.error.URLError,OSError):
         raise ValueError("Could not reach Sarvam, or it timed out. Check your connection.") from None
@@ -243,9 +257,10 @@ def join(parts):
     except (wave.Error,EOFError): raise ValueError("Sarvam returned audio that could not be read.") from None
     return out.getvalue()
 def api(path,q):
-    if path=="/status": return {"ai":bool(KEY),"max_mb":MAX_MB}
+    if path=="/status": return {"ai":bool(api_key()),"max_mb":MAX_MB,"demo":DEMO}
     c,u=db(),q["user"]
     if not u: raise ValueError("Enter your name first.")
+    if DEMO: demo.seed(c,u,grounded,STYLES)
     if path.startswith("/diagram/"): return diagram.api(path,q,c,u,ask)
     if path.startswith("/learn/"): return learn.api(path,q,c,u,ask,traceable,translate)
     if path.startswith("/prep/"): return prep.api(path,q,c,u,ask)
@@ -327,48 +342,94 @@ errors (array of {{student_says (copied from the answer),correction,type: contra
     return {**g,"model":pts,"keywords":keywords(card,ans),"english":ans,"due":due}
 class H(BaseHTTPRequestHandler):
     timeout=60
+    def cross(s): return DEMO and s.headers.get("Origin")==FRONTEND
+    def do_OPTIONS(s):
+        if not DEMO: return s.send_error(501,"Unsupported method ('OPTIONS')")  # private mode: same-origin only, as before
+        ok=s.cross() and s.headers.get("Access-Control-Request-Method")=="POST"
+        s.send_response(204 if ok else 403);s.send_header("Vary","Origin")
+        if ok:
+            for k,v in (("Access-Control-Allow-Origin",FRONTEND),("Access-Control-Allow-Methods","POST"),("Access-Control-Allow-Headers",CORS_HEADERS),("Access-Control-Max-Age","600")): s.send_header(k,v)
+        s.send_header("Content-Length","0");s.end_headers()
     def send(s,code,body,kind="application/json"):
-        s.send_response(code);s.send_header("Content-Type",kind);s.end_headers();s.wfile.write(body)
+        s.send_response(code);s.send_header("Content-Type",kind)
+        if DEMO:
+            for k,v in (("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("X-Frame-Options","DENY"),("Referrer-Policy","no-referrer"),("Vary","Origin")): s.send_header(k,v)
+            if s.cross(): s.send_header("Access-Control-Allow-Origin",FRONTEND)
+        s.end_headers();s.wfile.write(body)
+    def address(s):  # Render sits behind a proxy; the shared ceiling in demo.allow covers forged values
+        h=s.headers
+        return (h.get("CF-Connecting-IP") or h.get("X-Forwarded-For","").split(",")[-1] or s.client_address[0]).strip()[:64]
     def locked_out(s):
         if allowed(s.headers.get("Authorization","")): return False
         time.sleep(1);s.send_response(401);s.send_header("WWW-Authenticate",'Basic realm="StudyLens: any name, then the access code"');s.send_header("Content-Length","0");s.end_headers();return True
     def do_GET(s):
         if s.path=="/health": return s.send(200,b"ok","text/plain")
         if s.locked_out(): return
-        js=s.path in ("/prep.js","/audio.js","/learn.js","/voice.js","/diagram.js")
+        js=s.path in ("/config.js","/prep.js","/audio.js","/learn.js","/voice.js","/diagram.js")
         s.send(200,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),s.path[1:] if js else "index.html"),"rb").read(),("text/javascript" if js else "text/html")+"; charset=utf-8")
     def do_POST(s):
+        try: s.unread=max(0,int(s.headers.get("Content-Length",0)))
+        except ValueError: s.unread=0
+        try: s.post()
+        finally: s.drain()
+    def body(s,n):
+        chunk=s.rfile.read(n);s.unread-=len(chunk);return chunk
+    def drain(s):
+        """Closing a connection with unread data resets it, and the client can lose the reply it was about to read
+        (WinError 10053 on Windows). So after an early refusal, finish sending, then discard the rest of the body."""
+        if s.unread<=0: return
+        try:
+            s.connection.shutdown(socket.SHUT_WR)  # the reply is complete; the client need not wait for the draining
+            s.connection.settimeout(5);stop=time.monotonic()+DRAIN_SECONDS;left=min(s.unread,MAX_MB*1_000_000)
+            while left>0 and time.monotonic()<stop:
+                chunk=s.rfile.read1(min(left,1<<16))  # read1 returns what has arrived, so the deadline is checked
+                if not chunk: break
+                left-=len(chunk)
+        except OSError: pass  # the client went away
+    def post(s):
         if s.locked_out(): return
         locked=False
         try:
             if s.headers.get("Host","").split(":")[0] not in ("127.0.0.1","localhost",PUBLIC): raise ValueError("Unknown host refused.")
             o=s.headers.get("Origin")
-            if o and o not in ("http://"+s.headers.get("Host",""),"https://"+PUBLIC): raise ValueError("Request from another site refused.")
+            if o and o not in ("http://"+s.headers.get("Host",""),"https://"+PUBLIC) and not s.cross(): raise ValueError("Request from another site refused.")
             try: size=int(s.headers["Content-Length"])
             except (TypeError,ValueError): raise Fail("The request has no valid Content-Length.",411) from None
             if size<0: raise Fail("The request has no valid Content-Length.",411)
             upload=s.path.startswith("/upload")
+            visitor=""
+            if DEMO:
+                if not demo.allow("post",s.address()) or upload and not demo.allow("upload",s.address()): raise Fail("Too many requests. Wait a little, then try again.",429)
+                if s.path!="/status":
+                    visitor=demo.user(s.headers.get(demo.HEADER,""))
+                    if not visitor: raise ValueError("Reload the page to start a demo session.")
+                    cold=not db().execute("select 1 from cache where key=?",("demo-seeded|"+visitor,)).fetchone()
+                    if cold and not demo.allow("new",s.address()): raise Fail("Too many new visitors right now. Try again later.",429)
+                    REQ.key=s.headers.get("X-Sarvam-Key","").strip()
             limit=MAX_MB if upload else 5 if s.path=="/stt" else 1
             if size>limit*1_000_000:
                 left=min(size,4*MAX_MB*1_000_000)
                 while left>0:
-                    chunk=s.rfile.read(min(left,1<<20))
+                    chunk=s.body(min(left,1<<20))
                     if not chunk: break
                     left-=len(chunk)
                 raise Fail(f"The file is over the {limit} MB limit.",413)
             if upload:
                 tmp=tempfile.TemporaryFile();sha=hashlib.sha256();left=size
                 while left>0:
-                    chunk=s.rfile.read(min(left,1<<20))
+                    chunk=s.body(min(left,1<<20))
                     if not chunk: raise ValueError("The upload was interrupted.")
                     tmp.write(chunk);sha.update(chunk);left-=len(chunk)
                 tmp.seek(0);head=tmp.read(5);tmp.seek(0)
-            else: raw=s.rfile.read(size)
+            else: raw=s.body(size)
             if s.path.startswith("/upload"):
                 h=lambda k,d="":urllib.parse.unquote(s.headers.get(k,d)).strip()[:100]
-                u=h("X-User")
+                u=visitor if DEMO else h("X-User")
                 if not u or not head.startswith(b"%PDF"): raise ValueError("Enter your name and choose a valid PDF.")
                 LOCK.acquire();locked=True
+                if DEMO:
+                    c=db();demo.seed(c,u,grounded,STYLES)
+                    if h("X-Kind")!="syllabus": demo.room(c,u,h("X-Kind"))
                 pages=read_pages(tmp)
                 if h("X-Kind")=="syllabus":
                     d=prep.draft(pages)
@@ -385,14 +446,18 @@ class H(BaseHTTPRequestHandler):
                 doc=c.execute("insert into docs(user,name,subject,pages,hash) values(?,?,?,?,?)",(u,h("X-Name"),h("X-Subject") or "General",len(pages),digest)).lastrowid
                 c.executemany("insert into topics(user,title,page,body,doc) values(?,?,?,?,?)",[(u,*x,doc) for x in t]);c.commit()
                 out={"added":len(t),"unreadable":sum(len(p.strip())<20 for p in pages)}
-            elif s.path=="/stt": out=transcribe(urllib.parse.unquote(s.headers.get("X-User","")).strip()[:100],s.headers.get("X-Lang",""),s.headers.get("Content-Type",""),raw)
-            else: out=api(s.path,json.loads(raw))
+            elif s.path=="/stt": out=transcribe(visitor if DEMO else urllib.parse.unquote(s.headers.get("X-User","")).strip()[:100],s.headers.get("X-Lang",""),s.headers.get("Content-Type",""),raw)
+            else:
+                q=json.loads(raw)
+                if DEMO and s.path!="/status": q["user"]=visitor  # whatever name the browser sent is ignored
+                out=api(s.path,q)
             s.send(200,json.dumps(out).encode())
         except ValueError as e: s.send(getattr(e,"code",400),json.dumps({"error":str(e)}).encode())
         except Exception as e:
             print("Error:",type(e).__name__); s.send(500,json.dumps({"error":"Something went wrong ("+type(e).__name__+")."}).encode())
         finally:
+            REQ.key=""
             if locked: LOCK.release()
 if __name__=="__main__":
-    if PUBLIC and len(CODE)<8: raise SystemExit("Set ACCESS_CODE (8 or more characters) before hosting publicly.")
+    if PUBLIC and not DEMO and len(CODE)<8: raise SystemExit("Set ACCESS_CODE (8 or more characters) before hosting publicly.")
     ThreadingHTTPServer(("0.0.0.0" if PUBLIC else "127.0.0.1",int(os.getenv("PORT","8000"))),H).serve_forever()

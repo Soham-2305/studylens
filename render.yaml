@@ -11,5 +11,9 @@ services:
         sync: false
       - key: ACCESS_CODE
         sync: false
+      - key: PUBLIC_DEMO_MODE
+        sync: false
+      - key: FRONTEND_ORIGIN
+        value: https://soham-2305.github.io
       - key: DAILY_AI_CALLS
         value: "150"
