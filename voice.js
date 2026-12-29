@@ -1,6 +1,10 @@
-const LANGS=[['en-IN','English'],['hi-IN','Hindi or Hinglish'],['mr-IN','Marathi']];
+const LANGS=[['en-IN','English'],['hi-Latn','English-Hinglish (mixed)'],['hi-IN','Hindi · हिन्दी'],['mr-IN','Marathi · मराठी'],['bn-IN','Bengali · বাংলা'],['gu-IN','Gujarati · ગુજરાતી'],['ta-IN','Tamil · தமிழ்'],['te-IN','Telugu · తెలుగు'],['kn-IN','Kannada · ಕನ್ನಡ'],['ml-IN','Malayalam · മലയാളം'],['pa-IN','Punjabi · ਪੰਜਾਬੀ'],['od-IN','Odia · ଓଡ଼ିଆ']];
+let chosenLang='en-IN';  // kept here too, for browsers that block storage
+function studyLang(){try{chosenLang=localStorage.getItem('lang')||chosenLang}catch{}return LANGS.some(x=>x[0]===chosenLang)?chosenLang:'en-IN'}
+function setStudyLang(v){chosenLang=v;try{localStorage.setItem('lang',v)}catch{}}
+function translator(d){const m=d.translations||{},t=s=>m[s]||s;t.term=s=>m[s]&&m[s]!==s?`${m[s]} (${s})`:s;t.note=p=>{if(d.translation_note)make('p','topic-meta',d.translation_note,p)};return t}
 let rec=null;
-function langSelect(p,label){const s=make('select','','',p);s.setAttribute('aria-label',label);LANGS.forEach(([v,t])=>make('option','',t,s).value=v);try{s.value=localStorage.getItem('lang')||'en-IN'}catch{}s.addEventListener('change',()=>{try{localStorage.setItem('lang',s.value)}catch{}});return s}
+function langSelect(p,label){const s=make('select','','',p);s.setAttribute('aria-label',label);LANGS.forEach(([v,t])=>make('option','',t,s).value=v);s.value=studyLang();s.addEventListener('change',()=>setStudyLang(s.value));return s}
 function voiceStop(){if(rec){rec.discard=true;if(rec.r.state!=='inactive')rec.r.stop();rec=null}}
 function mic(parent,area,lang){const box=make('div','','',parent),note=()=>status;let status;
  const b=btn(box,'🎤 Record',toggle),x=btn(box,'Cancel recording',voiceStop),retry=btn(box,'Retry transcription',()=>transcribe(last));status=make('div','topic-meta','Up to 29 seconds at a time. Record again to add more.',box);status.setAttribute('role','status');x.hidden=retry.hidden=true;let last=null;

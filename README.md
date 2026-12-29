@@ -11,10 +11,10 @@ An AI-powered learning and exam-preparation platform for college and engineering
 ![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-no%20framework-F7DF1E?logo=javascript&logoColor=black)
 ![SQLite](https://img.shields.io/badge/SQLite-storage-044A64?logo=sqlite&logoColor=white)
-![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-5%20integrations-171B33)
+![Sarvam AI](https://img.shields.io/badge/Sarvam%20AI-6%20models-171B33)
 ![Track](https://img.shields.io/badge/Track-Read%20More%20Books-635BDF)
 
-[**Live demo**](https://soham-2305.github.io/studylens/) · [**Repository**](https://github.com/Soham-2305/studylens) · [Features](#-features) · [Sarvam AI](#-powered-by-sarvam-ai) · [Setup](#-installation-windows-powershell) · [Testing](#-testing-and-validation)
+[**Live demo**](https://soham-2305.github.io/studylens/) · [**Repository**](https://github.com/Soham-2305/studylens) · [Features](#-features) · [Languages](#-languages) · [Sarvam AI](#-powered-by-sarvam-ai) · [Setup](#-installation-windows-powershell) · [Testing](#-testing-and-validation)
 
 ---
 
@@ -79,17 +79,40 @@ flowchart LR
 | AI diagrams | Generate flowcharts, concept maps, ER, data-flow and other diagrams. Only connections with a matching quote are kept. |
 | Redraw from memory | Rebuild the diagram and get it compared without using AI. You can also write your own diagram. |
 | Viva and application practice | Basic, conceptual, difficult, past-question, revision and real-world modes, with follow-ups, hints and a report. |
-| Voice input | Speak answers and questions in English, Hindi or Marathi, then edit the transcript before submitting. |
+| Voice input | Speak answers and questions in the chosen language, then edit the transcript before submitting. |
 | Listen | Hear explanations, answers, questions and feedback, translated when needed, with playback controls. |
+
+## 🌐 Languages
+
+Choose a **study language** under the upload area or on a study card. The choice is remembered in your browser.
+
+**Ten Indian languages:** Hindi, Marathi, Bengali, Gujarati, Tamil, Telugu, Kannada, Malayalam, Punjabi and Odia. **English-Hinglish** is an additional mixed-language mode, and English remains the default.
+
+| Applies to the study language | How |
+|---|---|
+| Explanations, definitions, concept names, 2/5/10-mark points, prerequisite, practice questions, memory aid | Translated from the English study card |
+| Recall feedback, corrections, model answer and viva | Translated; you can write or speak your answer in the same language |
+| Ask about this topic, Listen | Question, answer and audio in that language |
+
+- **English stays the source of truth.** Cards are generated and answers graded in English, so scores work the same in every language. Source quotes and page numbers are shown as they are in your PDF.
+- **Technical notation is protected.** Code, equations, complexity such as `O(n log n)`, identifiers and acronyms are kept out of translation. Concept names show the English term in brackets.
+- **Translation uses credits.** It happens when you press Study, choose another language, or get feedback, and is saved, so seeing the same text again is free. The first view of a card takes longer. A card is translated piece by piece (roughly 20 to 30 requests), which counts towards `DAILY_AI_CALLS` on a privately hosted server.
+- **If translation fails,** the English text is shown with the reason. Your score is still saved.
+- **Still in English:** buttons and labels, extracted source text, diagrams, PYQ Intelligence, syllabus, radar and revision tasks. A Hinglish-phrase memory aid is left as written.
+
+**Differences between languages:** English-Hinglish uses `mayura:v1` (code-mixed, Latin script), and speech in this mode is handled as Hindi. All other languages use `sarvam-translate:v1`.
+
+> **Verification status:** all ten languages and English-Hinglish pass offline tests with a fake Sarvam, which check that the right requests are made and the results displayed. They do not show translation quality. Live runs have so far covered only the earlier Hindi and Marathi workflows. To check every language with your own key, run `python check_languages.py` (11 small paid requests).
 
 ## 🇮🇳 Powered by Sarvam AI
 
 | Product (model) | Endpoint | What StudyLens uses it for | Implemented | Live-tested |
 |---|---|---|:---:|:---:|
 | **Sarvam 105B** (`sarvam-105b`) | `/v2/chat/completions` | Study cards and explanations, evidence check, recall grading, Ask, viva, diagrams, concept grouping, syllabus matching | ✅ | ✅ |
-| **Sarvam Translate** (`sarvam-translate:v1`) | `/translate` | Translating Hindi or Marathi answers and questions into English, and results back for listening or reading | ✅ | ✅ |
-| **Saaras** (`saaras:v4`) | `/speech-to-text` | Transcribing recordings of up to 29 seconds | ✅ | ✅ |
-| **Bulbul** (`bulbul:v3`) | `/text-to-speech` | Spoken explanations, answers, questions and feedback | ✅ | ✅ |
+| **Sarvam Translate** (`sarvam-translate:v1`) | `/translate` | Study content, feedback and audio text into ten Indian languages; answers and questions into English | ✅ | Hindi, Marathi only |
+| **Mayura** (`mayura:v1`) | `/translate` | English-Hinglish mixed-language output | ✅ | Not yet |
+| **Saaras** (`saaras:v4`) | `/speech-to-text` | Transcribing recordings of up to 29 seconds, in the chosen language | ✅ | ✅ (not the new languages) |
+| **Bulbul** (`bulbul:v3`) | `/text-to-speech` | Spoken explanations, answers, questions and feedback | ✅ | ✅ (not the new languages) |
 | **Sarvam Prism** (`sarvam-prism`) | `/v2/systemone` | Optional second opinion on recall grading | ✅ | ✅ |
 
 *Live-tested* means the maintainer ran it against the real API in the latest local build. It is not a measure of accuracy, and not every workflow that uses a model was tested live. Automated tests use fake replies.
@@ -101,7 +124,7 @@ flowchart TB
   N[Your notes] --> C["Study card<br/>Sarvam 105B"]
   C --> L["Listen<br/>Translate + Bulbul"]
   C --> A{Answer from memory}
-  A -->|typed| T["Translate to English<br/>if Hindi or Marathi"]
+  A -->|typed| T["Translate to English<br/>if another language"]
   A -->|spoken| ST["Transcribe<br/>Saaras"] --> T
   T --> G["Grade<br/>Sarvam 105B"]
   G --> H["History and revision date"]
@@ -147,7 +170,7 @@ flowchart TB
   A --> M["Feature modules<br/>learn · pyq · prep · diagram · prism"]
   A --> DB[(SQLite)]
   M --> DB
-  A -.->|only with an API key| SV["Sarvam APIs<br/>105B · Translate · Saaras · Bulbul · Prism"]
+  A -.->|only with an API key| SV["Sarvam APIs<br/>105B · Translate · Mayura · Saaras · Bulbul · Prism"]
 ```
 
 | | Local mode (default) | Public demo mode |
@@ -169,7 +192,7 @@ In both modes, the text needed for an AI action is sent to Sarvam. Nothing is se
 | Storage | SQLite |
 | PDF processing | `pypdf` |
 | Configuration | `python-dotenv` |
-| AI | Sarvam 105B, Translate, Saaras, Bulbul, Prism |
+| AI | Sarvam 105B, Translate, Mayura, Saaras, Bulbul, Prism |
 | Testing | Python test scripts with fake Sarvam replies, `reportlab` for sample PDFs, Playwright for browser checks |
 
 ### Project structure
@@ -182,6 +205,7 @@ studylens/
 ├── prep.py             # Syllabus, question matching, tasks
 ├── diagram.py          # Diagram generation and redraw scoring
 ├── prism.py            # Prism second opinion
+├── languages.py        # Study languages and protection of formulas and code
 ├── demo.py             # Public demo identity, limits and sample data
 ├── index.html          # Main interface
 ├── learn.js, prep.js, diagram.js, voice.js, audio.js
@@ -189,6 +213,7 @@ studylens/
 ├── reprocess.py        # Safely re-extract topics in an existing database
 ├── smoke.py            # Paid one-call key check
 ├── check_translate.py  # Paid one-call translation check
+├── check_languages.py  # Paid translation check for every study language
 ├── test_*.py           # Automated tests
 └── docs/               # Images, demo video, release checklist
 ```
@@ -276,7 +301,7 @@ On macOS or Linux, activate with `source .venv/bin/activate` and copy the file w
 pip install -r requirements.txt -r requirements-dev.txt
 playwright install chromium
 
-$tests = "offline","grading","prism","demo","e2e","learn","pyq","prep","listen","voice","diagram","diagram_generate","v61","env","reprocess"
+$tests = "languages","offline","grading","prism","demo","e2e","learn","pyq","prep","listen","voice","diagram","diagram_generate","v61","env","reprocess"
 foreach ($t in $tests) { python "test_$t.py"; if ($LASTEXITCODE) { "FAILED: test_$t.py" } }
 
 python test_e2e.py --strict   # also fails on known product gaps
@@ -284,6 +309,7 @@ python test_e2e.py --strict   # also fails on known product gaps
 
 | Test | Covers |
 |---|---|
+| `test_languages.py` | Every study language, persistence and switching, formulas, failures |
 | `test_offline.py` | Core upload, cards, grading and HTTP behaviour |
 | `test_grading.py` | Grading validation, two-call retry, safe log labels |
 | `test_prism.py` | Prism parsing, errors, read-only behaviour, key isolation |
@@ -292,7 +318,7 @@ python test_e2e.py --strict   # also fails on known product gaps
 | Others | Radar and viva, PYQ, syllabus, listening, voice, diagrams, `.env` loading, reprocessing |
 
 - **These tests use fake Sarvam replies and no real key**, so they consume no API credits. They say nothing about live model quality.
-- **`smoke.py` and `check_translate.py` are not tests of that kind.** Each makes one real, paid request with your key.
+- **`smoke.py`, `check_translate.py` and `check_languages.py` are not tests of that kind.** They make real, paid requests with your key.
 - **Cross-origin check:** `test_crossorigin.py` still expects an earlier demo backend hostname, so it currently fails until its hostname is updated to match `config.js`.
 - **Live status:** 105B, Translate, Bulbul and Prism have succeeded in the maintainer's local runs. Saaras has no confirmed live result.
 
