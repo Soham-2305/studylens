@@ -1,10 +1,10 @@
 # Real cross-origin test: the page on https://soham-2305.github.io/studylens/ and the API on
-# https://studylens-5wh7.onrender.com, both resolved to this machine, so Chromium applies real CORS
+# https://studylens-public-demo.onrender.com, both resolved to this machine, so Chromium applies real CORS
 # and real preflights. Nothing leaves the computer: fake keys, fake Sarvam, self-signed certificate.
 import os,sys,io,json,ssl,wave,base64,shutil,tempfile,threading,subprocess
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 here=os.path.dirname(os.path.abspath(__file__));sys.dont_write_bytecode=True
-PAGES,EVIL,APIHOST="soham-2305.github.io","evil.example","studylens-5wh7.onrender.com"
+PAGES,EVIL,APIHOST="soham-2305.github.io","evil.example","studylens-public-demo.onrender.com"
 SITE,API=f"https://{PAGES}/studylens/",f"https://{APIHOST}"
 os.environ.update(STUDYLENS_NO_DOTENV="1",PUBLIC_DEMO_MODE="1",SARVAM_API_KEY="owner-secret-key",DB=tempfile.mktemp(),RENDER_EXTERNAL_HOSTNAME=APIHOST)
 for k in ("PUBLIC_HOST","FRONTEND_ORIGIN"): os.environ.pop(k,None)

@@ -14,7 +14,7 @@ def fails(*a,**k):
 states=lambda:{x["concept"]:x["state"] for x in j("/learn/radar")["items"]}
 assert states()=={"Learning rate":"untested","Old concept":"missing"}
 reply={"points":[{"id":0,"status":"missing"}],"errors":[],"depth":{"level":"full","note":""}}
-app.ask=lambda s,u:reply
+app.ask=lambda s,u,**_:reply
 j("/check",id=1,marks=5,lang="en-IN",answer="no idea at all")
 t=j("/learn/radar")["tasks"];assert states()["Learning rate"]=="missing" and len(t)==1 and t[0]["day"]==str(datetime.date.today()+datetime.timedelta(days=1))
 s=j("/learn/viva/start",topic=1,mode="basic",length=2);assert "Learning rate" in s["question"] and "page 2" in j("/learn/viva/hint",id=s["id"])["hint"]

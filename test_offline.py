@@ -79,7 +79,7 @@ real_ask=app.ask
 import urllib.request as R,urllib.error
 srv=app.ThreadingHTTPServer(("127.0.0.1",8765),app.H);threading.Thread(target=srv.serve_forever,daemon=True).start()
 c=app.db();c.execute("insert into topics(user,title,page,body) values('a','T',1,?)",(t[0][2],));c.commit()
-def fake(s,u):
+def fake(s,u,**_):
     if s.startswith("For each"): return {"supported":[0]}
     if s.startswith("Grade"): return {"points":[{"id":0,"status":"partial","evidence":"lower","feedback":"f"}],"errors":[],"depth":{"level":"thin","note":"n"},"next":"rate"}
     return {"explanation":"e","points":[P("Iterative","an iterative method that minimises",3)]}
@@ -96,7 +96,7 @@ spec=importlib.util.spec_from_file_location("fresh","app.py");f=importlib.util.m
 f.sarvam=lambda p,d:{"choices":[{"message":{"content":"{broken"}}]}
 app.ask=f.ask
 assert "error" in j("/check",id=1,marks=5,lang="en-IN",answer="lower") and len(j("/list")["topics"][0]["history"])==2
-app.ask=lambda s,u:{"points":[{"id":0,"status":"covered","evidence":"words never written"}],"errors":[],"depth":{"level":"full","note":""}}
+app.ask=lambda s,u,**_:{"points":[{"id":0,"status":"covered","evidence":"words never written"}],"errors":[],"depth":{"level":"full","note":""}}
 assert "error" in j("/check",id=1,marks=5,lang="en-IN",answer="lower") and len(j("/list")["topics"][0]["history"])==2
 app.ask=fake
 def up(data,user="a"):

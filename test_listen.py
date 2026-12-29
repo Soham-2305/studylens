@@ -20,7 +20,7 @@ try: app.api("/speak",{"user":"a","text":"x"*7000});raise AssertionError
 except ValueError: pass
 card={"explanation":"A short explanation.","detailed":"More detail here.","mnemonic":"LE","difficulty":"easy","definitions":[],"questions":[],"prerequisite":None,"unsupported":[],"points":[{"concept":"Error","text":"It lowers the error.","quote":"lowers the error","keyword":"error","importance":3,"page":1}]}
 c=app.db();c.execute("insert into topics(id,user,title,page,body,card) values(1,'a','T',1,'x',?)",(json.dumps({"4|5|acronym":card}),));c.commit()
-seen=[];app.ask=lambda s,u:seen.append(u) or {"points":[{"id":0,"status":"covered","evidence":"lowers the error"}],"errors":[],"depth":{"level":"full","note":""}}
+seen=[];app.ask=lambda s,u,**_:seen.append(u) or {"points":[{"id":0,"status":"covered","evidence":"lowers the error"}],"errors":[],"depth":{"level":"full","note":""}}
 calls.clear()
 for _ in range(2): assert app.api("/check",{"user":"a","id":1,"marks":5,"lang":"hi-IN","answer":"यह त्रुटि कम करता है"})["score"]==100
 assert [p for p,_ in calls]==["/translate"] and "It lowers the error" in seen[0]
