@@ -88,7 +88,7 @@ flowchart LR
 |---|---|---|:---:|:---:|
 | **Sarvam 105B** (`sarvam-105b`) | `/v2/chat/completions` | Study cards and explanations, evidence check, recall grading, Ask, viva, diagrams, concept grouping, syllabus matching | ✅ | ✅ |
 | **Sarvam Translate** (`sarvam-translate:v1`) | `/translate` | Translating Hindi or Marathi answers and questions into English, and results back for listening or reading | ✅ | ✅ |
-| **Saaras** (`saaras:v4`) | `/speech-to-text` | Transcribing recordings of up to 29 seconds | ✅ | ⏳ Not confirmed |
+| **Saaras** (`saaras:v4`) | `/speech-to-text` | Transcribing recordings of up to 29 seconds | ✅ | ✅ |
 | **Bulbul** (`bulbul:v3`) | `/text-to-speech` | Spoken explanations, answers, questions and feedback | ✅ | ✅ |
 | **Sarvam Prism** (`sarvam-prism`) | `/v2/systemone` | Optional second opinion on recall grading | ✅ | ✅ |
 
@@ -130,7 +130,6 @@ Model judgement can be wrong. The score is practice feedback, not an exam predic
 | | |
 |---|---|
 | **Public frontend** | https://soham-2305.github.io/studylens/ |
-| **Public demo backend** | https://studylens-public-demo.onrender.com |
 
 - **Free to explore:** each visitor gets a private copy of clearly labelled, hand-written sample data. It is not AI output, and exploring it uses nobody's API credits.
 - **AI actions use your key:** choose **Add Sarvam key** to generate or grade with your own credits. The developer's key is never used for visitors.
