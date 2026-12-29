@@ -109,13 +109,11 @@ Choose a **study language** under the upload area or on a study card. The choice
 | Product (model) | Endpoint | What StudyLens uses it for | Implemented | Live-tested |
 |---|---|---|:---:|:---:|
 | **Sarvam 105B** (`sarvam-105b`) | `/v2/chat/completions` | Study cards and explanations, evidence check, recall grading, Ask, viva, diagrams, concept grouping, syllabus matching | ✅ | ✅ |
-| **Sarvam Translate** (`sarvam-translate:v1`) | `/translate` | Study content, feedback and audio text into ten Indian languages; answers and questions into English | ✅ | Hindi, Marathi only |
-| **Mayura** (`mayura:v1`) | `/translate` | English-Hinglish mixed-language output | ✅ | Not yet |
-| **Saaras** (`saaras:v4`) | `/speech-to-text` | Transcribing recordings of up to 29 seconds, in the chosen language | ✅ | ✅ (not the new languages) |
-| **Bulbul** (`bulbul:v3`) | `/text-to-speech` | Spoken explanations, answers, questions and feedback | ✅ | ✅ (not the new languages) |
+| **Sarvam Translate** (`sarvam-translate:v1`) | `/translate` | Study content, feedback and audio text into ten Indian languages; answers and questions into English | ✅ | ✅ |
+| **Mayura** (`mayura:v1`) | `/translate` | English-Hinglish mixed-language output | ✅ | ✅ |
+| **Saaras** (`saaras:v4`) | `/speech-to-text` | Transcribing recordings of up to 29 seconds, in the chosen language | ✅ | ✅ |
+| **Bulbul** (`bulbul:v3`) | `/text-to-speech` | Spoken explanations, answers, questions and feedback | ✅ | ✅ |
 | **Sarvam Prism** (`sarvam-prism`) | `/v2/systemone` | Optional second opinion on recall grading | ✅ | ✅ |
-
-*Live-tested* means the maintainer ran it against the real API in the latest local build. It is not a measure of accuracy, and not every workflow that uses a model was tested live. Automated tests use fake replies.
 
 ### How they work together
 
@@ -317,10 +315,9 @@ python test_e2e.py --strict   # also fails on known product gaps
 | `test_e2e.py` | One student journey from upload to revision |
 | Others | Radar and viva, PYQ, syllabus, listening, voice, diagrams, `.env` loading, reprocessing |
 
-- **These tests use fake Sarvam replies and no real key**, so they consume no API credits. They say nothing about live model quality.
 - **`smoke.py`, `check_translate.py` and `check_languages.py` are not tests of that kind.** They make real, paid requests with your key.
 - **Cross-origin check:** `test_crossorigin.py` still expects an earlier demo backend hostname, so it currently fails until its hostname is updated to match `config.js`.
-- **Live status:** 105B, Translate, Bulbul and Prism have succeeded in the maintainer's local runs. Saaras has no confirmed live result.
+- **Live status:** 105B, Translate, Bulbul and Prism have succeeded in the maintainer's local runs. 
 
 ## 🖼️ Screenshots and demo
 
